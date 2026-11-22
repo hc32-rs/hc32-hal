@@ -63,11 +63,11 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 
 | 外设 | HC32F072 | HC32F17x | HC32F19x | HC32F420 | HC32L021 | HC32L07x | HC32L110 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| adc | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| adc | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | [🧪](#hc32l110-adc) |
 | adt | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | [🧪](#hc32l110-adt) |
 | aes | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | ➖ |
 | atim | ➖ | ➖ | ➖ | ⬜ | ⬜ | ➖ | ➖ |
-| bgr | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | ⬜ |
+| bgr | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | [🧪](#hc32l110-bgr) |
 | bt | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | [🧪](#hc32l110-bt) |
 | btim | ➖ | ➖ | ➖ | ⬜ | ⬜ | ➖ | ➖ |
 | can | ⬜ | ➖ | ➖ | ➖ | ➖ | ⬜ | ➖ |
@@ -78,7 +78,7 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 | dac | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | ➖ |
 | debug_active | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | ➖ |
 | dmac | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ⬜ | ➖ |
-| flash | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| flash | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | [🧩](#hc32l110-flash) |
 | gpio | ⬜ | ⬜ | ⬜ | [🧩](#hc32f420-gpio) | ⬜ | ⬜ | [🧪](#hc32l110-gpio) |
 | gpioaux | ➖ | ➖ | ➖ | ⬜ | ⬜ | ➖ | ➖ |
 | gtim | ➖ | ➖ | ➖ | ⬜ | ⬜ | ➖ | ➖ |
@@ -104,7 +104,7 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 | uart | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | [🧪](#hc32l110-uart) |
 | usart | ➖ | ➖ | ➖ | ⬜ | ➖ | ➖ | ➖ |
 | usbfs | ⬜ | ➖ | ➖ | ➖ | ➖ | ⬜ | ➖ |
-| vc | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| vc | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | [🧪](#hc32l110-vc) |
 | wdt | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | [🧪](#hc32l110-wdt) |
 | wwdt | ➖ | ➖ | ➖ | ⬜ | ➖ | ➖ | ➖ |
 
@@ -114,10 +114,10 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 | --- | --- | --- | --- | --- | --- | --- |
 | adc | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | adt | ➖ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| aes | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| aes | ⬜ | [🧪](#hc32l13x-aes) | ⬜ | ⬜ | ⬜ | ⬜ |
 | bgr | ➖ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | clk_trim | ➖ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| crc | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| crc | ⬜ | [🧪](#hc32l13x-crc) | ⬜ | ⬜ | ⬜ | ⬜ |
 | ctrim | ⬜ | ➖ | ⬜ | ➖ | ⬜ | ➖ |
 | dac | ➖ | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
 | debug_active | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
@@ -439,6 +439,10 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 
 未覆盖/待板测：FLAG 判定机制、校验值追加位序、输入/输出是否反转及有无异或输出均 RM 未说明（见差异台账 HC32L110 CRC 条目，含 T1~T4 板测矩阵）；算法等价性 CRC-16/CCITT-FALSE（`"123456789"` → 0x29B1）属手册外推断。HC32L110C6PA 的 `crc` 例程已链接（覆盖 T1 位序、T2 FLAG 机制与篡改判定、T3 混宽一致性、T4 空序列初值，LED 指示结果），板测后升级 ✅。
 
+### HC32L110 flash
+
+🧩 已编写缺例程。`hc32-ddl-hal` 的 `flash.rs` 实现 FLASH `ddl_v3`（RM 7 章，基址 0x4002_0000）：擦写时序参数装载（`configure_timing(hclk)` 按 RM 7.4 表 7-1 公式缩放八个 FLASH_Tx 寄存器，校验 1~32 MHz，非 4 MHz 时钟经 `clock::init` 切换后须重新装载）、字节/半字/字编程与 Sector（512 B）/全片擦除（RM 7.3，操作前后自动全片解锁/加锁，与 SDK 同做法）、SLOCK 保护位图读写（RM 7.6，每 2 KB 一位）、报警标志与中断使能（IF0/IF1、IE 位 0/1，NVIC #30 `FLASH_RAM`）、embedded-storage 0.3 `ReadNorFlash`/`NorFlash`（READ_SIZE 1、WRITE_SIZE 1、ERASE_SIZE 512）。受保护寄存器（FLASH_Tx/CR/SLOCK）经 BYPASS 0x5A5A/0xA5A5 序列在 PRIMASK 临界区改写并回读校验（RM 7.7）；容量取自 RM 26.3 容量寄存器（16 KB 的 B4/C4 与 32 KB 的 B6/C6 通用），读等待周期 FLASH_CR.WAIT 由 clock 模块管理（RM 7.5）。SDK `flash.c` 中断位映射与 RM 矛盾（差异台账已登记），驱动按 RM 实现，中断语义待板测首验。待例程与板测后升级 ✅。
+
 ### HC32L110 bt
 
 🧪 已编写待测试。`hc32-ddl-hal` 的 `bt.rs` 实现 BT `ddl_v1`（RM 9 章，TIM0/1/2）：模式 2 十六位自动重载（`new_periodic` 按周期自动选预分频+重载，`new_mode2` 手动指定）与模式 1 三十二位自由计数（`new_free32`）、8 档预分频（1/2/4/8/16/32/64/256，编码 7 为 /256 非 2⁷ 连续）、外部事件计数（`new_counter`，EXT 下降沿，输入频率须低于采样时钟 1/2，采样上限手册两处矛盾见差异台账）、门控输入（引脚/UART RX 经 GPIO_CTRL4 `tmx_gate_sel`，极性可选）、TOG/TOGN 翻转输出（Buzzer/UART 波特率）、溢出中断（CR.IE，NVIC #14–16）。构造收尾统一停表、清 TF（ICLR 写 0 清除）、关门控、清 TOG_EN（复位值 0x8 该位为 1）。HC32L110C6PA 的 `timer_blinky` 已链接（覆盖模式 2 周期定时：2 Hz 溢出自动选档 Div32/ARR=3036、启停、轮询 TF、ICLR 写 0 清除；500 ms 间隔由实测核对）。待板测后升级 ✅。
@@ -463,6 +467,18 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 
 🧪 已编写待测试。`hc32-ddl-hal` 的 `uart.rs` 同文件实现 LPUART `ddl_v1`（RM 16 章，单实例 0x4000_0200）：普通模式（LPMODE=0）与 UART 同构但波特率由 TIM2 TOG 供给（须开 BT2.CR.TOG_EN，RM 16.4.3 注；SCLK≠PCLK 的定时器模式因 TIM2 只能按 PCLK 计数而被拒绝，RM 9.4.4 CT=0，正确单位 RM 未说明）；低功耗模式（LPMODE=1）波特率固定档 `f_SCLK/(2^(7-PRS)·4)`、仅支持 Mode1/3、不占用定时器，DeepSleep 可收发。SCLK 可选 PCLK/XTL/RCL（SCON.SCLKSEL；RCL 档位读 RCL_CR.TRIM 区分 38.4k/32.768k 属未验证推断，RM 3.5.6 未说明映射，见差异台账）。收发序列、软件校验、多机通信与 UART 侧一致；发送有 1 帧缓存（ISR.TE，极性手册两处描述相反，差异台账）。引脚 P25/P26（20 脚封装另有 P33 RX/P34 TX）。HC32L110C6PA 的 `lpuart_echo` 已链接（覆盖 LPUART 普通模式 Mode1 阻塞收发回环：P26 TXD/P25 RXD（SEL 5）、SCLK=PCLK、RCH 22.12 MHz 下 115200（TIM2 占用并开 TOG_EN，TM=65530，实际 115208.33））。待板测后升级 ✅。
 
+### HC32L110 adc
+
+🧪 已编写待测试。`hc32-ddl-hal` 的 `adc.rs` 实现 ADC `ddl_v4`（RM 21 章，12 位 SAR，基址 0x4000_2400，对照 SDK `adc.c`）：单次转换（`read` 阻塞轮询 START 自清）、扫描/累加转换（`start_scan`，ADCCNT=count-1、AIN0~AIN7 位图——CR2 无 CH8EN、编码 11 Reserved 不开放，均按 RM 位表）、结果比较（`set_window`/`set_compare`，HT/LT 在 PAC 被误标只读，经寄存器指针旁路写入，差异台账已登记）、外部触发 TRIGS0/TRIGS1（32 源）、四标志共用 CR0.IE（NVIC #24）。访问副作用处理：RACC_CLR 读出恒 0（写 0 清累加器），全部 CR1 读-改-写强制该位写 1；ICLR 四位写 0 清除，统一"目标位写 0、其余写 1"（`start_scan` 只清 CONT_INTF）。构造要求持有 `Bgr` 并断言已使能（RM 24.1 注 3，含外部参考/AVCC 档）。温度换算 `temperature_millicelsius`（RM 21.9 定点公式，校准值地址 0x0010_0C34/0x0010_0C36）。HC32L110C6PA 的 `adc_read` 已链接（BGR 使能 + 30us 保守等待、P02 模拟端口作 AIN8、单次转换结果经 LED 短闪次数指示），`adc_temp` 已链接（BGR_EN+TS_EN、内部 2.5V 参考 + BUFEN=1 温度通道、flash 校准值换算，合理性 LED 指示；内部 2.5V 参考需 VCC ≥ 2.8V，RM 21.3）。扫描/累加/比较/外部触发路径待后续例程。待板测后升级 ✅。
+
+### HC32L110 vc
+
+🧪 已编写待测试。`hc32-ddl-hal` 的 `vc.rs` 实现 VC `ddl_v2_1`（RM 22 章，VC0/VC1 双比较器，NVIC #26/27）：P/N 端输入选择（8 路外部 + N 端 64 阶分压/温度传感器/ADC 参考/VCAP，编码 10 RM 标 Reserved 不开放——SDK 的 BGR 1.2V 命名与手册不符，差异台账已登记）、迟滞与四档偏置（10/20uA 档需 VCC ≥ 2.8V 且手动使能 BGR，RM 22.6.1 注）、八档数字滤波（仅 FLTEN=1 生效）、中断三独立使能位（FALLING/RISING/LEVEL，SDK 强制三选一、驱动按 RM 开放组合）、16 位输出内部路由（TIM 门控/LPTIMER/PCA/TIM4~6 捕获/刹车，RM 22.6.4/22.6.5）与 VCx_OUT 引脚复用（P03/P31/P24/P32，封装门控；P31 与 SWCLK 复用需先 SWD_USE_IO）。门控 PERI_CLKEN.VC 位 17 与 LVD 共用；VC_IFR 标志写 0 清除、FILTER 位读滤波后电平（RM 22.6.6）。HC32L110C6PA 的 `vc_compare` 已链接（VC0：P 端 VCIN1/P25 模拟输入、N 端分压档 31 = 1/2 VCC（VCC 参考，RM 22.6.1/22.1）、1.2uA 偏置（不依赖 BGR）+ 450us 数字滤波、`output()` 轮询驱动 LED）。中断与输出路由/引脚输出路径待后续例程。待板测后升级 ✅。
+
+### HC32L110 bgr
+
+🧪 已编写待测试。`hc32-ddl-hal` 的 `bgr.rs` 实现 BGR `ddl_v1`（RM 24 章，整 IP 仅 BGR_CR：BGR_EN 位 0、TS_EN 位 1；寄存器表偏移 0x078 与 24.1 节/SDK 矛盾，按 0x000 处理，差异台账已登记）：门控与 ADC 共用 PERI_CLKEN.ADC 位 16（RM 24.1 注 1，构造时读-改-写开启）；使能后约 20us 稳定（24.1 注 2），VC 章 22.6.1 注另有 30us 说法，差异台账已登记，由应用保守等待。BGR 是 ADC（RM 24.1 注 3）与 VC 高偏置/内部参考输入（RM 22.3/22.6.1）的依赖，ADC 驱动构造时断言已使能。无独立例程，由 `adc_read`（BGR_EN 使能 + 稳定等待路径）与 `adc_temp`（TS_EN 温度传感器路径）覆盖。待板测后升级 ✅。
+
 ### HC32L13x gpio
 
 🧪 已编写待测试。`hc32-ddl-hal`（feature `hc32l130e8pa`/`f8ua`/`j8ta`/`j8ua`、`hc32l136j8ta`/`k8ta`）在默认时钟（复位 RCH 4 MHz + 出厂 TRIM）下完整实现数字 GPIO（RM Rev2.50 第 6 章，对照 SDK `driver/src/gpio.c`）：寄存器后端 `gpio/gpio_v3_3.rs` 覆盖 PA–PD 的 DIR/IN/OUT/ADS/PU/PD/OD/DR 与逐引脚 `Pxy_SEL`，极性逐项核对 RM 6.3.1/表 6-1（PxDIR 1=输入、PxADS 1=模拟、PxPU/PxPD 1=使能、PxDR 1=低驱动、PxOUT 1=高电平）。`set_high`/`set_low` 使用本 IP 特有的位置位/位清零寄存器 PxBSET/PxBCLR（RM 6.5.1.21/22，W1 位）：整字只写目标引脚掩码、不触碰同端口其他引脚，对齐 SDK `Gpio_SetIO`/`Gpio_ClrIO`；输入电平从 PxIN 采样读，StatefulOutputPin 的 `is_set_high` 等从 PxOUT 锁存读回。输出构造沿用 SDK `Gpio_Init` 的写序（先写 OUT 锁存再切 DIR），保证启用输出瞬间锁存器已是调用方指定的初始电平。公开 API（`Flex`/`Input`/`Output`/`OutputOpenDrain` + embedded-hal 1.0 数字 trait）与 L110 共享入口。L130 与 L136 同属 HC32L13x 家族、共用上述寄存器布局（hc32-ddl-data peripheral-versions.csv 按 HC32L13x 系列键控）；六个料号的引脚单例按 DS Rev2.20 表 3-2 建立（TSSOP28 23 IO / QFN32 26 IO / LQFP48/QFN48 40 IO（L130 J8TA/J8UA 与 L136 J8TA 共用同一「48」列）/ LQFP64 56 IO 全引出，PC00~PC12、PD02/PD04/PD05 仅 64 脚发放），单例集合在编译期与逐端口期望位掩码（逐位取自表 3-2；32 脚 PA/PB 期望掩码 0xFFF4/0x08FB 与 SDK `_HidePinInit` 的 ADS 保留掩码互证；64 脚期望 [0xFFFF, 0xFFFF, 0xFFFF, 0x00FF]）比对，QFN32 曾误发放未引出的 PB10（审阅对照表 3-2 与 SDK 掩码发现，已限定到 LQFP48/QFN48/LQFP64 并由该校验防回归），未引出脚不发放且 `init()` 按 SDK `_HidePinInit` 掩码配为数字输入并上拉（64 脚封装无未引出 IO，SDK 64PIN 分支为空，无掩码动作），处理期间临时打开 PERI_CLKEN 位 28 门控、结束恢复原值。PD03/BOOT0 按引脚表发放（复位时为 ISP 采样脚）；PA13/PA14 默认为 SWD 调试脚，作 GPIO 需后续开放 SWD_USE_IO 开关。L130 四料号与 L136 两料号分别以临时 no_std 程序完成目标链接（`thumbv6m-none-eabi`，release）：默认 init → 输入采样 → 带初始电平输出 → 置位/清零 → 锁存读回，输入/输出引脚均取该封装实际引出脚，E8PA/F8UA/J8TA/J8UA 的输出脚分别选 PC15/PA15/PB15/PA15 覆盖位 15 掩码，L136 J8TA 选 PC13/PB15，K8TA 选仅 64 脚发放的 PC00/PD02 覆盖新引脚路径；反汇编核对 BSET/BCLR 写入为单目标位掩码（K8TA 为 PDBSET←0x0004，即 PD02 位）。同时全部 7 个 L110 与 6 个 L13x 料号通过单料号 `cargo check`，零料号/双料号有明确诊断。板级例程包 `examples/ddl/hc32l136-stk/`（HC32L136K8TA）已建立：`blinky` 覆盖 PD05 输出翻转、`button_led` 覆盖 PD04 输入与内部上拉（LED 高电平点亮、按键按下为低，取自 SDK `board_stkhc32l13x.h`），两者均通过 release 链接；板测状态：未板测，实测后升级 ✅。
@@ -470,6 +486,14 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 ### HC32L13x sysctrl
 
 🧪 已编写待测试。`hc32-ddl-hal` 实现 SYSCTRL `ddl_v3_1` 完整时钟树（`clock/mod.rs` 公开类型 + `clock/l13x.rs` 切换流程 + `clock/sysctrl_v3_1.rs` 寄存器后端，RM Rev2.50 第 3 章，对照 SDK `driver/src/sysctrl.c` 与 `system_hc32l13x.c`）。默认路径：`init(Config::default())` 对齐厂商 `SystemInit`——装载 RCH 出厂校准 TRIM（flash 0x00100C08，4 MHz 档，RM 3.1.1/3.5.4）与 RCL 出厂校准 TRIM（flash 0x00100C22，32.768 kHz 档，RM 3.5.6，不开源），系统时钟保持复位默认 RCH 4 MHz、HCLK=PCLK=4 MHz（SYSCTRL0 复位值 0x0000_0001，RM 3.5.1），与 `clocks()` 快照一致。可配置路径：`Config::clock` 开放 RCH（4/8/16/22.12/24 MHz 出厂校准档，当前源时按 RM 3.2.2 方案 1 经 HCLK_PRS=7 逐级换频）、XTH（4~32 MHz 晶振或 PD00 旁路输入，稳定后软件延时 10 ms 以上，RM 3.2.4 Step7）、RCL（32.768/38.4 kHz）、XTL（晶振或 PC14 旁路输入，默认驱动 0b1010 + STARTUP=16384 按 DS 7.3.7.4 注 4）、PLL（参考源 RCH/XTH，输入 4~24 MHz、倍频 2~12、输出 8~48 MHz，自动配置 REFSEL/FRSEL/DIVN/FOSC/STARTUP=7，启动前置 BGR 使能并延时 20 us，RM 3.2.7/3.2.8）五源切换与 HCLK（/1~/128）、PCLK（/1~/8）分频；时钟源编码、寄存器字段、访问副作用（SYSCTRL2 解锁、PERI_CLKEN 门控、BGR 的 ADC 门控前置、FLASH BYPASS 关中断写序列）逐项核对手册一致。切换前后 FLASH_CR.WAIT 按新旧源较高频率/新源配置（>24 MHz 插 1 周期，RM 3.2/11.5）；PLL 只与 RCH/XTH 直接切换（RM 3.2），其他组合自动经参考源或 RCH 中转；重入时先离开 PLL（关 PLL+BGR）再配置，上次使能的 PLL 在本次 pll=None 时连同 BGR 关闭（RM 3.1.5、3.2.1 Step8）。通用外设门控 `enable_peripheral`/`is_peripheral_enabled` 覆盖 PERI_CLKEN 全部 30 个门控位（RM 3.5.9），PA01/PA02 经 GPIO CTRL1 输出 HCLK/PCLK 波形（RM 表 6-2、6.5.5.1）。独立审阅两轮：第一轮逐项核对通过，4 项修订（PLL/BGR 重入关闭、延时向上取整、PERI_CLKEN 复位注释、XTL 默认 STARTUP 按 DS 注 4 分系列取值 16384/4096）复核通过；手册未说明处（复位态直写 TRIM 时序、TRIM 改写后 STABLE 行为等）已登记差异台账 hc32l13x.md 并标注待板测。证据：六个 L13x 料号 `cargo check` 通过（另含 L110 回归）；板级例程包 `examples/ddl/hc32l136-stk/`（HC32L136K8TA）新增 `clock_div`（RCH 4 MHz、HCLK/2=2 MHz、PCLK/4=500 kHz，PA01/PA02 波形输出 + 频率断言）与 `pll_output`（RCH 4 MHz×12=48 MHz 无需外部晶振，PA01/PA02 波形输出 + 频率断言），连同既有 `blinky`/`button_led` 四个 ELF 均通过 `cargo build --locked --release --bins` 目标链接。板测状态：未板测，时钟波形频率、PLL 48 MHz 下 FLASH WAIT=1 取指稳定性与晶振起振待实测后升级 ✅。
+
+### HC32L13x crc
+
+🧪 已编写待测试。`hc32-ddl-hal`（feature `hc32l130e8pa`/`f8ua`/`j8ta`/`j8ua`、`hc32l136j8ta`/`k8ta`）的 `crc/`（入口 `crc/mod.rs` + 寄存器后端 `crc/crc_v2_1.rs`）实现 CRC `ddl_v2_1`（RM Rev2.50 第 23 章，基址 0x4002_0900，对照 SDK `driver/src/crc.c`）：CRC-16（x¹⁶+x¹²+x⁵+1，初值 0xFFFF）/CRC-32（0x04C1_1DB7，初值 0xFFFF_FFFF）经 `Algorithm` 选择（CR.CR，RM 23.5.2），构造 `Crc::new(p.CRC)` 开启 PERI_CLKEN.CRC 门控（RM 3.5.9 位 26）。覆盖范围：编码/校验两种模式（RM 23.4.1~23.4.4）、8/16/32 位写入「位宽一致、先低后高」（RM 23.3.3，与 L110 后端共用的 `feed_*`）、校验值按算法位宽追加（低字节在前，与 SDK 六个 `CRCx_Check*` 变体逐字节等价）、FLAG 读 CR 位 1。与 L110 `crc_ddl_v1` 的差异（v1 无控制寄存器、FLAG 在 RESULT 位 16）在模块文档标注；两版本公开路径一致，L110 后端 `crc/crc_v1.rs` 为原 `crc.rs` 原样迁移。差异台账新增两条：SDK `CRC16_Check32` 用 0xFFFFFFFF 初始化 RESULT（疑似 SDK 笔误，HAL 按 RM）；FLAG 判定机制与追加位宽手册未说明。独立审阅（只读 RM/SDK/PAC）逐项核对通过，1 项文档修订（PERI_RESET 章节引用 3.5.10→4.2.2）已改。证据：六个 L13x 料号 `cargo check` 通过（L110 七料号回归、零料号/双料号诊断不变）；板级例程包 `examples/ddl/hc32l136-stk/`（HC32L136K8TA）新增 `crc`（默认 RCH 4 MHz：编码与软件参考比对、正确值 FLAG=1、篡改 FLAG=0、三种位宽两算法 12 项一致、空序列初值；LED PD05 高电平点亮，失败按短闪 N=1~6 指示），连同既有四个例程均通过 `cargo build --locked --release --bins` 目标链接。板测状态：未板测，FLAG 判定机制与位序解读（不反转 = CRC-16/CCITT-FALSE、CRC-32/MPEG-2 去 xorout）待实测后升级 ✅。
+
+### HC32L13x aes
+
+🧪 已编写待测试。`hc32-ddl-hal`（feature 同上）的 `aes.rs` 实现 AES `ddl_v1`（RM Rev2.50 第 25 章，基址 0x4002_1400，对照 SDK `driver/src/aes.c`）：硬件 AES-128 分组加解密（仅 128 位密钥，RM 25.1.2），`Aes::new(p.AES)` 开启 PERI_CLKEN.AES 门控（RM 3.5.9 位 27）。覆盖范围：字接口 `encrypt`/`decrypt`（`[u32; 4]` 小端拼接，对应 RM 25.2.2/25.2.3 的 Data0..3/Key0..3）与字节接口 `encrypt_bytes`/`decrypt_bytes`（`[u8; 16]`）；写密钥与数据后 MODE+START 一次写入（RM 25.4.2 Step3/4 可同时），轮询 START 归零（硬件自清，RM 25.2.1 说明 1）后读回结果；运算中写忽略/读全 0 的约束经「先写后轮询再读」天然满足（RM 25.2.1 说明 2、25.2.2 说明 2/3）；仅 32 位访问、偏移 ≥0x40 触发异常（RM 25.3），驱动只按字访问上述寄存器。独立审阅（只读 RM/SDK/PAC）逐项核对通过，1 项文档修订（PERI_RESET 章节引用）已改；RM 25.4.4 已知答案向量（即 FIPS-197 附录 B）核对一致。证据：六个 L13x 料号 `cargo check` 通过；`examples/ddl/hc32l136-stk/` 新增 `aes`（RM 25.4.4 已知答案的加解密 + 字节接口往返，LED PD05 失败按短闪 N=1~3 指示），通过 release 链接。板测状态：未板测，216/286 周期运算时长（RM 25.5 表 25-3）与已知答案待实测后升级 ✅。
 
 ### HC32F420 gpio
 

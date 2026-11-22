@@ -9,6 +9,9 @@ description = "Hardware abstraction layer for HC32 DDL-series microcontrollers"
 hc32-metapac = { version = "0.1.0", path = "../../hc32-metapac", optional = true }
 embedded-hal = "1.0"
 embedded-hal-nb = "1.0"
+# FLASH 驱动的标准 trait（embedded-hal 1.0 已移除 flash trait，
+# embedded-storage 为其继承者：ReadNorFlash/NorFlash）
+embedded-storage = "0.3"
 # init 的单例领取用 PRIMASK 临界区（cortex-m interrupt::free）完成
 # 「检查并占用」：Cortex-M0+ 没有原子读-改-写指令，分离 load/store 与
 # 中断交错会让两侧同时通过独占检查。

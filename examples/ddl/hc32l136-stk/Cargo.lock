@@ -96,12 +96,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "embedded-storage"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c815b3ed4213d85d6cfd274b871f430c0681084e28dfd4a537877f47f844ec83"
+
+[[package]]
 name = "hc32-ddl-hal"
 version = "0.1.0"
 dependencies = [
  "cortex-m",
  "embedded-hal 1.0.0",
  "embedded-hal-nb",
+ "embedded-storage",
  "hc32-metapac",
 ]
 

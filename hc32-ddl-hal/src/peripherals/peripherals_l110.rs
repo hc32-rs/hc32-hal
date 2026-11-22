@@ -194,6 +194,15 @@ l110_peripherals! {
         /// 低功耗 UART。
         #[cfg(all(lpuart_ddl_v1, peri_lpuart))]
         LPUART: Peri<'static, crate::uart::LpUartPeri> => crate::uart::LpUartPeri::steal(),
+        /// 模数转换器（与 BGR 共用 PERI_CLKEN.ADC 门控）。
+        #[cfg(all(adc_ddl_v4, peri_adc))]
+        ADC: Peri<'static, crate::adc::AdcPeri> => crate::adc::AdcPeri::steal(),
+        /// 模拟电压比较器 VC0/VC1（与 LVD 共用 PERI_CLKEN.VC 门控）。
+        #[cfg(all(vc_ddl_v2_1, peri_vc))]
+        VC: Peri<'static, crate::vc::VcPeri> => crate::vc::VcPeri::steal(),
+        /// 带隙基准（与 ADC 共用门控，ADC/VC 内部参考的依赖）。
+        #[cfg(all(bgr_ddl_v1, peri_bgr))]
+        BGR: Peri<'static, crate::bgr::BgrPeri> => crate::bgr::BgrPeri::steal(),
     }
 }
 

@@ -101,6 +101,49 @@ pub mod bt;
 pub mod lptim;
 #[cfg(all(feature = "hc32l110", feature = "_chip-selected", pca_ddl_v1, peri_pca))]
 pub mod pca;
+// 模拟前端（ADC/VC/BGR）：L110 手写引脚映射随家族 feature 门控；ADC 构造
+// 依赖 BGR（RM 24.1 注 3），VC 高偏置/内部参考依赖 BGR（RM 22.3，文档
+// 约定）；BGR 与 ADC 共用 PERI_CLKEN.ADC 门控。
+#[cfg(all(
+    feature = "hc32l110",
+    feature = "_chip-selected",
+    adc_ddl_v4,
+    bgr_ddl_v1,
+    gpio_ddl_v2,
+    peri_adc,
+    peri_bgr,
+    peri_gpio,
+    sysctrl_ddl_v2_2
+))]
+pub mod adc;
+#[cfg(all(
+    feature = "hc32l110",
+    feature = "_chip-selected",
+    bgr_ddl_v1,
+    peri_bgr,
+    sysctrl_ddl_v2_2
+))]
+pub mod bgr;
+#[cfg(all(
+    feature = "hc32l110",
+    feature = "_chip-selected",
+    vc_ddl_v2_1,
+    gpio_ddl_v2,
+    peri_vc,
+    peri_gpio,
+    sysctrl_ddl_v2_2
+))]
+pub mod vc;
+// FLASH：擦写时序/保护寄存器为本外设自有，门控经 SYSCTRL（依赖核对见
+// build.rs 的 DRIVER_BACKENDS）。
+#[cfg(all(
+    feature = "hc32l110",
+    feature = "_chip-selected",
+    flash_ddl_v3,
+    sysctrl_ddl_v2_2,
+    peri_flash
+))]
+pub mod flash;
 // UART：波特率定时器占用 BT（RM 15.1/16.1）、引脚复用经 GPIO、门控
 // 与频率经 SYSCTRL。
 #[cfg(all(
@@ -117,10 +160,14 @@ pub mod pca;
 ))]
 pub mod uart;
 
-// 纯寄存器驱动：无手写实例数据，仅按后端与实例 cfg 开放。
+// 纯寄存器驱动：无手写实例数据，仅按后端与实例 cfg 开放。CRC 的
+// L13x 布局（crc_ddl_v2_1）与 AES（aes_ddl_v1）带实例单例，经
+// Peripherals 发放；L110 布局（crc_ddl_v1）维持 steal() 入口。
+#[cfg(all(aes_ddl_v1, peri_aes))]
+pub mod aes;
 #[cfg(all(clk_trim_ddl_v1, peri_clk_trim))]
 pub mod clk_trim;
-#[cfg(all(crc_ddl_v1, peri_crc))]
+#[cfg(all(any(crc_ddl_v1, crc_ddl_v2_1), peri_crc))]
 pub mod crc;
 #[cfg(all(wdt_ddl_v1, peri_wdt))]
 pub mod wdt;

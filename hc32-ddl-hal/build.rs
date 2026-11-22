@@ -76,12 +76,16 @@ const GPIO_DRIVER_BACKENDS: &[(&[&str], (&str, &str), &[(&str, &str)])] = &[
 ///   时钟门控与频率经 SYSCTRL；
 /// - UART/LPUART：波特率定时器占用 BT（RM 15.1/16.1）、引脚复用经
 ///   GPIO、门控与频率经 SYSCTRL；
-/// - CRC/WDT/CLK_TRIM：仅 SYSCTRL 门控。
+/// - CRC（两个布局）/AES/WDT/CLK_TRIM：仅 SYSCTRL 门控；
+/// - FLASH ddl_v3：擦写时序/保护寄存器均为本外设自有，门控经 SYSCTRL。
+/// - ADC/VC/BGR（L110 模拟前端）：组合依赖含 BGR 的相互要求与 GPIO
+///   引脚映射，直接在表内注释逐项说明；
 ///
 /// 芯片拥有 IP 只说明寄存器布局，缺任一依赖的型号不开放该驱动。
 /// GPIO 不在本表：按实例核对（[`GPIO_DRIVER_BACKENDS`]）。
 const DRIVER_BACKENDS: &[((&str, &str), &[&str])] = &[
     (("sysctrl", "ddl_v2_2"), &["gpio_ddl_v2", "flash_ddl_v3"]),
+    (("flash", "ddl_v3"), &["sysctrl_ddl_v2_2"]),
     (
         ("sysctrl", "ddl_v3_1"),
         &["gpio_ddl_v3_3", "flash_ddl_v3_2", "bgr_ddl_v1_1"],
@@ -103,8 +107,21 @@ const DRIVER_BACKENDS: &[((&str, &str), &[&str])] = &[
         &["bt_ddl_v1", "gpio_ddl_v2", "sysctrl_ddl_v2_2"],
     ),
     (("crc", "ddl_v1"), &["sysctrl_ddl_v2_2"]),
+    (("crc", "ddl_v2_1"), &["sysctrl_ddl_v3_1"]),
+    (("aes", "ddl_v1"), &["sysctrl_ddl_v3_1"]),
     (("wdt", "ddl_v1"), &["sysctrl_ddl_v2_2"]),
     (("clk_trim", "ddl_v1"), &["sysctrl_ddl_v2_2"]),
+    // ADC：门控经 SYSCTRL（PERI_CLKEN.ADC 与 BGR 共用一位），构造依赖
+    // BGR（RM 24.1 注 3：使用 ADC 必须使能 BGR），引脚映射 trait 经 GPIO；
+    // VC：门控经 SYSCTRL（PERI_CLKEN.VC 与 LVD 共用），输入/输出引脚
+    // 映射 trait 经 GPIO；
+    // BGR：与 ADC 共用 PERI_CLKEN.ADC 门控（RM 3.5.8/24.1 注 1）。
+    (
+        ("adc", "ddl_v4"),
+        &["bgr_ddl_v1", "gpio_ddl_v2", "sysctrl_ddl_v2_2"],
+    ),
+    (("vc", "ddl_v2_1"), &["gpio_ddl_v2", "sysctrl_ddl_v2_2"]),
+    (("bgr", "ddl_v1"), &["sysctrl_ddl_v2_2"]),
 ];
 
 fn main() {
@@ -135,7 +152,9 @@ fn main() {
         "peri_flash",
         "peri_sysctrl",
         "peri_bgr",
+        "peri_adc",
         "peri_adc0",
+        "peri_vc",
         "peri_bt0",
         "peri_bt1",
         "peri_bt2",
@@ -148,6 +167,7 @@ fn main() {
         "peri_uart1",
         "peri_lpuart",
         "peri_crc",
+        "peri_aes",
         "peri_wdt",
         "peri_clk_trim",
     ] {
@@ -230,7 +250,7 @@ fn select_drivers(feature_name: String, metadata: &hc32_metapac::metadata::Metad
     }
 
     // 后端 cfg：只有驱动已适配的 kind_version 才开放，其余 IP（L110
-    // 的 adc/flash/i2c/spi 等）保持私有。芯片拥有多个同布局实例时
+    // 的 adc/i2c/spi 等）保持私有。芯片拥有多个同布局实例时
     // 只发一次。
     //
     // 组合依赖是对芯片外设清单的要求（如 sysctrl 驱动写晶振引脚的

@@ -14,8 +14,8 @@
 
 | 系列 | 文件 | 条目数 |
 | --- | --- | --- |
-| HC32L110 | [hc32l110.md](sdk-doc-discrepancies/hc32l110.md) | 25 |
-| HC32L13x | [hc32l13x.md](sdk-doc-discrepancies/hc32l13x.md) | 7 |
+| HC32L110 | [hc32l110.md](sdk-doc-discrepancies/hc32l110.md) | 36 |
+| HC32L13x | [hc32l13x.md](sdk-doc-discrepancies/hc32l13x.md) | 9 |
 | HC32F420 | [hc32f420.md](sdk-doc-discrepancies/hc32f420.md) | 4 |
 
 ## HC32L110
@@ -45,6 +45,17 @@
 - UART · UART0/1 波特率互联是否受 TOG_EN 门控手册未说明
 - UART · FE 与 RI/TI 的并发关系手册未说明
 - UART · RCL 38.4k/32.768k 档位的 TRIM 判别手册未提供
+- FLASH · SDK 中断标志/使能位映射与 RM 矛盾
+- FLASH · SDK Flash_Init 对 WAIT 的设置比 RM 更保守
+- ADC · 上游数据将 ADC_HT/ADC_LT 误标为只读
+- ADC · RM 21.4 "12 路通道" 与模块简介/SEL 位表矛盾
+- ADC · SDK 通道枚举含 Vref1P2（编码 11）而 RM 标 Reserved
+- BGR · RM 第 24 章寄存器表偏移与 24.1 节及 SDK 矛盾
+- BGR · BGR 稳定时间 20us 与 30us 两处描述不一致
+- VC · SDK N_SEL 输入编码标签与 RM 位表不符
+- VC · RM 22.6.1 位表 VC0_HYS_SEL 区间笔误
+- FLASH · SDK Flash_Init 频档表与 RM 表 7-1 在 24 MHz 不一致
+- ADC · 参考电压切换后的稳定时间手册未说明
 
 ## HC32L13x
 
@@ -55,6 +66,8 @@
 - SYSCTRL · XTH 晶振频率下限 DS 与 RM 不一致
 - SYSCTRL · SDK 晶振默认驱动档与手册推荐值不符
 - SYSCTRL · SDK PLL 例程在 48 MHz 设置 2 个 FLASH 等待周期
+- CRC · SDK CRC16_Check32 用 CRC-32 初值初始化 RESULT
+- CRC · FLAG 判定机制与校验值追加位宽手册未说明
 
 ## HC32F420
 

@@ -8,11 +8,11 @@
 //! 未引出脚的初始化（数字输入 + 上拉）由 [`crate::init`] 按封装
 //! feature 执行，掩码见 `gpio::gpio_v3_3`（SDK `_HidePinInit` 同源）。
 //!
-//! 当前只有 GPIO 驱动适配了 HC32L13x 的寄存器布局（`gpio_ddl_v3_3`），
-//! UART/定时器等实例的驱动后端是 L110 的版本（如 `uart/ddl_v2`、
-//! `adt/ddl_v2_1`），未适配前不发放对应单例，`Peripherals` 暂无外设
-//! 字段；驱动逐个接入后按实例 cfg 增加（AGENTS.md「从具体型号选择
-//! 驱动」）。
+//! 当前适配了 HC32L13x 寄存器布局的驱动：GPIO（`gpio_ddl_v3_3`）、
+//! CRC（`crc_ddl_v2_1`）与 AES（`aes_ddl_v1`），按实例 cfg 发放
+//! `Peripherals` 字段；UART/定时器等实例的驱动后端仍是 L110 的版本
+//! （如 `uart/ddl_v2`、`adt/ddl_v2_1`），未适配前不发放对应单例
+//! （AGENTS.md「从具体型号选择驱动」）。
 //!
 //! 逐个核对过的封装引脚差异（DS Rev2.20 表 3-2，四列 64/48/32/28；
 //! 订购信息表 I/O 计数互证）：
@@ -47,6 +47,13 @@ macro_rules! l13x_peripherals {
                 $(#[doc = $pin_doc:expr])*
                 $(#[cfg($($pin_cfg:tt)*)])?
                 $pin:ident = ($port:literal, $bit:literal)
+            ),* $(,)?
+        }
+        instances {
+            $(
+                $(#[doc = $inst_doc:expr])*
+                $(#[cfg($($inst_cfg:tt)*)])?
+                $inst:ident : $inst_ty:ty => $inst_steal:expr
             ),* $(,)?
         }
     ) => {
@@ -87,12 +94,18 @@ macro_rules! l13x_peripherals {
         /// 外设集合：每字段是对应单例的独占引用。
         ///
         /// 引脚单例属于 GPIO 驱动（后端 `gpio_ddl_v3_3`），按封装 cfg
-        /// 发放；HC32L13x 的其他外设驱动尚未适配，暂无实例字段。
+        /// 发放；外设实例字段由实例 cfg `peri_<实例>`（build.rs 从 PAC
+        /// 元数据派生）与驱动后端 cfg 共同控制。
         pub struct Peripherals {
             $(
                 $(#[doc = $pin_doc])*
                 $(#[cfg($($pin_cfg)*)])?
                 pub $pin: Peri<'static, $pin>,
+            )*
+            $(
+                $(#[doc = $inst_doc])*
+                $(#[cfg($($inst_cfg)*)])?
+                pub $inst: $inst_ty,
             )*
         }
 
@@ -106,6 +119,7 @@ macro_rules! l13x_peripherals {
                 unsafe {
                     Self {
                         $( $(#[cfg($($pin_cfg)*)])? $pin: $pin::steal(), )*
+                        $( $(#[cfg($($inst_cfg)*)])? $inst: $inst_steal, )*
                     }
                 }
             }
@@ -285,6 +299,14 @@ l13x_peripherals! {
         /// 端口 PD 引脚（LQFP48/QFN48 与 LQFP64 引出）。
         #[cfg(any(feature = "hc32l13x-48pin", feature = "hc32l13x-64pin"))]
         PD07 = (3, 7),
+    }
+    instances {
+        /// 循环冗余校验单元（CRC，crc/ddl_v2_1，RM 23 章）。
+        #[cfg(all(crc_ddl_v2_1, peri_crc))]
+        CRC: Peri<'static, crate::crc::CrcPeri> => crate::crc::CrcPeri::steal(),
+        /// 高级加密标准模块（AES，aes/ddl_v1，RM 25 章）。
+        #[cfg(all(aes_ddl_v1, peri_aes))]
+        AES: Peri<'static, crate::aes::AesPeri> => crate::aes::AesPeri::steal(),
     }
 }
 
