@@ -613,7 +613,14 @@ impl VcChannel<'_> {
             self.ch.number(),
             "vc: 该引脚的 VCx_OUT 不属于本比较器通道"
         );
-        crate::gpio::set_pin_af(pin.pin_id(), pin.sel(), false, crate::gpio::Pull::None);
+        // VCx_OUT 的电平由比较器硬件决定，输出锁存无意义，保持原值。
+        crate::gpio::set_pin_af(
+            pin.pin_id(),
+            pin.sel(),
+            false,
+            crate::gpio::Pull::None,
+            crate::gpio::OutputLevel::Keep,
+        );
     }
 
     /// 读-改-写本通道的 VCx_CR。

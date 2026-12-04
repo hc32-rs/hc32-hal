@@ -194,11 +194,36 @@ pub trait Pin: crate::peripheral::PeripheralType + SealedPin + Sized + 'static {
     }
 }
 
+/// 引脚切到复用功能时的输出初始电平。
+///
+/// 复位后输出锁存（`PxOUT`）为 0。若先切 `DIR` 为输出再写锁存，输出脚
+/// 在切换的瞬间会把线**主动拉低**：对 UART TXD 这类「空闲为高」的信号，
+/// 接收端会把这段低电平误判为起始位/_break_（RM 7.3.2、7.4.3）。
+#[derive(Debug, Copy, Clone, Eq, PartialEq)]
+#[allow(dead_code)] // 部分料号没有需要「保持原值」的调用方
+pub(crate) enum OutputLevel {
+    /// 不改输出锁存（保持调用前的值）。
+    ///
+    /// 用于输出电平完全由外设硬件决定、锁存值无意义的复用功能
+    /// （如 L110 的 VCx_OUT：SDK 的 `Gpio_SetFunc_VC0_OUT_P03` 也不写
+    /// 输出锁存）。
+    Keep,
+    /// 输出锁存置 1（高电平空闲态）。用于 UART/LPUART 的 TXD。
+    ///
+    /// 厂商 SDK 的 `GPIO_Init` 对输出脚的写序是「写 `OUT` → 写 `OD` →
+    /// 切 `DIR`」（`driver/src/gpio.c`），L021 的 LPUART 例程把 TXD 的
+    /// `bOutputValue` 设为 `TRUE`（`example/lpuart/lpuart_rx_tx_poll`）。
+    High,
+}
+
 /// 把引脚切到数字复用功能（Pxy_SEL = af，PxADS = 0）。
 ///
 /// `input` 选择方向：接收脚（RXD 等）为输入，发送脚（TXD 等）为输出。
 /// 通信外设驱动按其引脚 trait 提供的复用编号调用；GPIO 驱动本身只用
 /// `af = 0` 回到 GPIO 功能。
+///
+/// `level` 指定输出脚的初始电平：输出脚会**先写输出锁存再切 `DIR`**，
+/// 避免切输出的瞬间把线拉低（见 [`OutputLevel`]）；输入脚忽略该参数。
 ///
 /// 先打开引脚所在端口的 GPIO 门控（L110 RM 3.5.8 / L13x RM 3.5.9 的
 /// PERI_CLKEN 位 28 复位为 0，F420 为 SYSCTRL_AHBEN1 按端口位 0~3，
@@ -208,13 +233,39 @@ pub trait Pin: crate::peripheral::PeripheralType + SealedPin + Sized + 'static {
 /// （L110 driver/inc/gpio.h 的 `Gpio_SetFunc_*` 系列；L13x 对应
 /// `Gpio_SetAfMode` 直写 Pxy_SEL）。上/下拉经后端一次写入目标态。
 #[allow(dead_code)] // L13x 侧由后续接入的通信驱动（UART 等）调用
-pub(crate) fn set_pin_af(n: PinId, af: u8, input: bool, pull: Pull) {
+pub(crate) fn set_pin_af(n: PinId, af: u8, input: bool, pull: Pull, level: OutputLevel) {
     backend::enable_port(n.port);
     backend::set_ads(n, false);
     backend::set_dr(n, false);
     backend::set_od(n, false);
     backend::set_pull(n, pull);
+    if !input && level == OutputLevel::High {
+        // 先写输出锁存再切 DIR：避免切输出的瞬间把线拉低。
+        backend::set_out(n, true);
+    }
     backend::set_dir(n, input);
+    backend::set_sel(n, af);
+}
+
+/// 把引脚切到数字复用功能（Pxy_SEL = af）并配置为**开漏输出**。
+///
+/// I2C 这类线与总线的引脚必须为开漏输出：推挽输出在两台主机同时驱动
+/// 时会把总线顶死，破坏线与语义（RM 17.3.2「所有的连接器件必须是漏极
+/// 开路输出」；SDK 的 HSI2C 例程同样把 SCL/SDA 配为
+/// `GPIO_MD_OUTPUT_OD`）。
+///
+/// 顺序：ADS 清零 → 输出锁存置 1（先释放总线，避免切到输出的瞬间把线
+/// 拉低）→ OD 置位 → DIR 切输出 → SEL 写复用编号。上/下拉经后端一次
+/// 写入目标态。
+#[allow(dead_code)] // 目前只有 HC32L021 的 HSI2C 驱动调用
+pub(crate) fn set_pin_af_open_drain(n: PinId, af: u8, pull: Pull) {
+    backend::enable_port(n.port);
+    backend::set_ads(n, false);
+    backend::set_dr(n, false);
+    backend::set_pull(n, pull);
+    backend::set_out(n, true);
+    backend::set_od(n, true);
+    backend::set_dir(n, false);
     backend::set_sel(n, af);
 }
 

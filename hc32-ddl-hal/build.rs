@@ -44,6 +44,7 @@ use hc32_metapac::metadata::METADATA;
 /// - ddl_v3_1（F420）：GPIOA~GPIOD 各占 SYSCTRL_AHBEN1 位 0~3
 ///   （RM 3.5.16）；GPIOAUX（MCO/PCLK 输出与定时器 ETR/CAP 复用选择）
 ///   不被普通数字 GPIO 依赖，不入表。
+///
 /// 后续接入的门控位于其他寄存器或需额外实例时在此补充。
 const GPIO_DRIVER_BACKENDS: &[(&[&str], (&str, &str), &[(&str, &str)])] = &[
     (
@@ -89,6 +90,10 @@ const GPIO_DRIVER_BACKENDS: &[(&[&str], (&str, &str), &[(&str, &str)])] = &[
 ///   时钟门控与频率经 SYSCTRL；
 /// - UART/LPUART：波特率定时器占用 BT（RM 15.1/16.1）、引脚复用经
 ///   GPIO、门控与频率经 SYSCTRL；
+/// - LPUART（lpuart/ddl_v4）：波特率发生器在 LPUART 内部（SCNT/BSEL/
+///   MODU），不占用定时器；引脚复用经 GPIO、门控经 SYSCTRL；
+/// - HSI2C（hsi2c/ddl_v1）：仅主机；引脚复用经 GPIO、门控经 SYSCTRL；
+///   通信电平选择经 GPIOAUX（与 GPIOA 共用门控）；
 /// - CRC（两个布局）/AES/WDT/CLK_TRIM：仅 SYSCTRL 门控；
 /// - FLASH ddl_v3：擦写时序/保护寄存器均为本外设自有，门控经 SYSCTRL。
 /// - ADC/VC/BGR（L110 模拟前端）：组合依赖含 BGR 的相互要求与 GPIO
@@ -123,6 +128,18 @@ const DRIVER_BACKENDS: &[((&str, &str), &[&str])] = &[
         ("lpuart", "ddl_v1"),
         &["bt_ddl_v1", "gpio_ddl_v2", "sysctrl_ddl_v2_2"],
     ),
+    // HC32L021 的 LPUART（lpuart/ddl_v4）：波特率发生器在 LPUART 内部
+    // （SCNT/BSEL/MODU，RM 15.3.4），不占用定时器（与 L110 的
+    // lpuart/ddl_v1 不同 IP）；门控经 SYSCTRL（PERI_CLKEN0.LPUART0/1），
+    // 引脚复用经 GPIOA（gpio_ddl_v3_2）。
+    (("lpuart", "ddl_v4"), &["gpio_ddl_v3_2", "sysctrl_ddl_v2_3"]),
+    // HC32L021 的 HSI2C（hsi2c/ddl_v1）：仅主机；门控经 SYSCTRL
+    // （PERI_CLKEN0.HSI2C），引脚复用经 GPIOA。
+    (("hsi2c", "ddl_v1"), &["gpio_ddl_v3_2", "sysctrl_ddl_v2_3"]),
+    // GPIOAUX（gpioaux/ddl_v1_3）：端口辅助寄存器。HSI2C 通信电平选择
+    // （GPIO_CTRL1.HSI2C_LSEL，RM 7.3.8）经此寄存器；GPIOAUX 与 GPIOA
+    // 同基址、共用 PERI_CLKEN0.GPIO 门控，故组合依赖为 SYSCTRL。
+    (("gpioaux", "ddl_v1_3"), &["sysctrl_ddl_v2_3"]),
     (("crc", "ddl_v1"), &["sysctrl_ddl_v2_2"]),
     (("crc", "ddl_v2_1"), &["sysctrl_ddl_v3_1"]),
     (("aes", "ddl_v1"), &["sysctrl_ddl_v3_1"]),
@@ -183,6 +200,9 @@ fn main() {
         "peri_uart0",
         "peri_uart1",
         "peri_lpuart",
+        "peri_lpuart0",
+        "peri_lpuart1",
+        "peri_hsi2c",
         "peri_crc",
         "peri_aes",
         "peri_wdt",

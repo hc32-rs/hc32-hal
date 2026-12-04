@@ -20,10 +20,10 @@
 //!
 //! 三个封装都引出 PA12。
 //!
-//! 当前 HC32L021 适配了 GPIO（`gpio/ddl_v3_2`，仅 PA 端口）与 SYSCTRL
-//! 可配置时钟树（`sysctrl/ddl_v2_3`）；LPUART/SPI/ATIM3/CTIM 等实例的
-//! 驱动后端未适配，`Peripherals` 暂无外设字段，驱动逐个接入后按实例
-//! cfg 增加。
+//! 当前 HC32L021 适配了 GPIO（`gpio/ddl_v3_2`，仅 PA 端口）、SYSCTRL
+//! 可配置时钟树（`sysctrl/ddl_v2_3`）、LPUART0/1（`lpuart/ddl_v4`）与
+//! HSI2C（`hsi2c/ddl_v1`，仅主机）；SPI/ATIM3/CTIM 等实例的驱动后端未
+//! 适配，`Peripherals` 暂无对应字段，驱动逐个接入后按实例 cfg 增加。
 //!
 //! 专用脚使用条件（DS Rev1.20 第 3 章引脚表、RM 6.6.3/7.5.2）：
 //!
@@ -90,12 +90,42 @@ macro_rules! l021_peripherals {
         /// 外设集合：每字段是对应单例的独占引用。
         ///
         /// 引脚单例属于 GPIO 驱动（后端 `gpio_ddl_v3_2`，只服务 PA
-        /// 端口）；HC32L021 的其他外设驱动尚未适配，暂无实例字段。
+        /// 端口）；外设单例由 build.rs 从 PAC 元数据派生的实例 cfg
+        /// （`peri_<实例>`）与已适配的 IP 后端 cfg 共同门控。
         pub struct Peripherals {
             $(
                 $(#[doc = $pin_doc])*
                 pub $pin: Peri<'static, $pin>,
             )*
+            /// LPUART0（低功耗同步异步收发器 0，`lpuart/ddl_v4`）。
+            ///
+            /// 门控条件与 `crate::lpuart` 模块一致（本文件已由
+            /// `feature = "hc32l021"` 门控，故此处不再重复该条件）。
+            #[cfg(all(
+                lpuart_ddl_v4,
+                gpio_ddl_v3_2,
+                sysctrl_ddl_v2_3,
+                peri_lpuart0,
+                peri_lpuart1
+            ))]
+            pub LPUART0: Peri<'static, crate::lpuart::Lpuart0>,
+            /// LPUART1（低功耗同步异步收发器 1，`lpuart/ddl_v4`）。
+            #[cfg(all(
+                lpuart_ddl_v4,
+                gpio_ddl_v3_2,
+                sysctrl_ddl_v2_3,
+                peri_lpuart0,
+                peri_lpuart1
+            ))]
+            pub LPUART1: Peri<'static, crate::lpuart::Lpuart1>,
+            /// HSI2C（高速集成电路总线，`hsi2c/ddl_v1`，仅主机）。
+            #[cfg(all(
+                hsi2c_ddl_v1,
+                gpio_ddl_v3_2,
+                sysctrl_ddl_v2_3,
+                peri_hsi2c
+            ))]
+            pub HSI2C: Peri<'static, crate::hsi2c::Hsi2cPeri>,
         }
 
         impl Peripherals {
@@ -108,6 +138,29 @@ macro_rules! l021_peripherals {
                 unsafe {
                     Self {
                         $( $pin: $pin::steal(), )*
+                        #[cfg(all(
+                            lpuart_ddl_v4,
+                            gpio_ddl_v3_2,
+                            sysctrl_ddl_v2_3,
+                            peri_lpuart0,
+                            peri_lpuart1
+                        ))]
+                        LPUART0: crate::lpuart::Lpuart0::steal(),
+                        #[cfg(all(
+                            lpuart_ddl_v4,
+                            gpio_ddl_v3_2,
+                            sysctrl_ddl_v2_3,
+                            peri_lpuart0,
+                            peri_lpuart1
+                        ))]
+                        LPUART1: crate::lpuart::Lpuart1::steal(),
+                        #[cfg(all(
+                            hsi2c_ddl_v1,
+                            gpio_ddl_v3_2,
+                            sysctrl_ddl_v2_3,
+                            peri_hsi2c
+                        ))]
+                        HSI2C: crate::hsi2c::Hsi2cPeri::steal(),
                     }
                 }
             }

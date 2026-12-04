@@ -83,13 +83,13 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 | gpioaux | ➖ | ➖ | ➖ | ⬜ | ⬜ | ➖ | ➖ |
 | gtim | ➖ | ➖ | ➖ | ⬜ | ⬜ | ➖ | ➖ |
 | hdiv | ⬜ | ➖ | ➖ | ➖ | ➖ | ⬜ | ➖ |
-| hsi2c | ➖ | ➖ | ➖ | ➖ | ⬜ | ➖ | ➖ |
+| hsi2c | ➖ | ➖ | ➖ | ➖ | [🧪](#hc32l021-hsi2c) | ➖ | ➖ |
 | i2c | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
 | i2s | ⬜ | ➖ | ➖ | ➖ | ➖ | ⬜ | ➖ |
 | iwdt | ➖ | ➖ | ➖ | ⬜ | ⬜ | ➖ | ➖ |
 | lcd | ➖ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | ➖ |
 | lptim | ➖ | ➖ | ➖ | ➖ | ➖ | ⬜ | [🧪](#hc32l110-lptim) |
-| lpuart | ⬜ | ➖ | ➖ | ➖ | ⬜ | ⬜ | [🧪](#hc32l110-lpuart) |
+| lpuart | ⬜ | ➖ | ➖ | ➖ | [🧪](#hc32l021-lpuart) | ⬜ | [🧪](#hc32l110-lpuart) |
 | lvd | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | opa | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | ➖ |
 | pca | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | [🧪](#hc32l110-pca) |
@@ -532,3 +532,43 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 第二轮复核结论 FAIL，其意见逐条独立核实后全部成立并已修订：N1（严重）XTL 稳定等待超时对晶振/EXTL 路径不足——DS 表 5-12 `T_start` 典型 2000 ms，原 2 s 不够，改为按源给超时；N2（严重）`PERI_CLKEN0` 复位值此前依据本仓库 RM markdown 转换稿读作 7 位 `0x8080000`，回原始 PDF p.61 与 `hc32-ddl-data/svd/HC32L021.svd` 核对均为 `0x80800000`（位 31 FLASH 门控复位为使能），注释与台账结论随之反转——**教训：本仓库 RM/DS 的 markdown 转换稿在十六进制复位值上会丢位（`SYSCTRL1` 同样由 `0x0000008` 丢成 PDF 的 `0x00000008`），涉及复位值必须回原始 PDF 或 SVD 核对**；N3/N4 修正 DS 复用表与 ANALOG 列的表号引用；N5 EXTL 旁路分支原先未先清 `XTL_ALWAYS_ON` 就清 `XTL_EN`（按 RM 6.6.3 位 3 语义清零无效），已改为先解除再等 STABLE 再清 `XTL_EN`；N6 台账「模拟态写 OUT/BSET/BCLR」条目的 HAL 处理栏按实际写序改写（`set_level` → `set_sel(0)` → 清 `ADS` → `set_pull(None)` → `set_od(false)` → `set_dr` → 切 `DIR`，与 SDK `GPIO_Init` 的 `ADS`/`DIR` 先后相反）。
 
 差异台账 `docs/sdk-doc-discrepancies/hc32l021.md` 现登记 10 条（SDK 依赖复位默认开启的 FLASH 门控、XTL_ALWAYS_ON、RCL 加载间隔、SystemInit 的 RO/SysTick、markdown 转换稿丢位导致 PERI_CLKEN0 复位值误读、SDK 无条件 WAIT=1、SDK 换频未重新等 STABLE、DS 与 RM 端口复位态描述不一致、模拟态写 OUT 锁存手册未说明、XTL 起振时间由 `T_start` 决定）；其中 SystemInit 条目为「已确认（有意分歧）」、PERI_CLKEN0 复位值条目为「已确认（PDF + SVD 双源）」，其余标待验证。板测状态：未板测（无板），时钟切换实际频率、48 MHz 下 `FLASH_CR.WAIT=1` 的取指稳定性、写 `RC48M_CR` 后 STABLE 是否被硬件清零、XTL 起振（`T_start` 实测以校准 5 s 是否足够）与 EXTH/RCL/EXTL 路径待实测后升级 ✅。
+
+### HC32L021 lpuart
+
+🧪 已编写待测试。`hc32-ddl-hal`（feature `hc32l021b8ub`/`hc32l021c8pb`/`hc32l021c8ub`）实现 LPUART `ddl_v4`（RM Rev1.20 第 15 章，入口 `src/lpuart.rs` + 寄存器后端 `src/lpuart/lpuart_v4.rs`）：本系列的波特率发生器在 LPUART 内部（`SCON.OVER` + `LPUART_SCNT`），不占用任何定时器，与 HC32L110 的 `lpuart/ddl_v1`（靠基本定时器 TOG）是不同 IP，故独立成模块。覆盖范围：
+
+- 波特率：`f_SCLK / (4 × SCNT)`（RM 15.3.4），`OVER` 固定 4（RM 15.5.3 编码 0b10，与 SDK `LPUART_Init` 同），`SCNT` 取整带来的量化误差由 `baudrate()` 报告；目标波特率超出 `PCLK / 4` 或 `SCNT` 溢出 16 位时构造失败（`ConfigError::InvalidBaudrate`）；
+- 帧格式：无校验为 Mode1（`SCON.SM = 0b01`，起始位 + 8 位数据 + 停止位，RM 15.3.3.3）；硬件偶/奇校验为 Mode3（`SM = 0b11`，第 9 位由 `SCON.B8CONT` 计算，RM 表 15-2）；停止位 1 / 1.5 / 2 位（`SCON.STOPBIT`，RM 15.5.3）；
+- 阻塞收发：发送按「等 `TXE` → 写 `SBUF` → 等 `TC` → 清 `TC`」逐字节进行（RM 15.4.1 步骤 8~10，与 SDK `LPUART_TransmitPoll` 一致，不流水化）；接收按「等 `RC` → 读 `SBUF` → 快照 `FE`/`PE` → 清 `RC` 与错误标志」（RM 15.4.2 步骤 9~11），错误映射为 `Error::Frame` / `Error::Parity` / `Error::Timeout`；
+- `embedded-hal-nb` 1.0 的 `serial::Read`/`Write`（`Write` 为阻塞语义）；
+- 中断骨架：`bind_lpuart_v4_interrupt!` 宏生成 `on_rx_interrupt()`（读 `ISR` 快照、读出 `SBUF`、只清 `RC`/`FE`/`PE`）与 `on_tx_interrupt()`（只清 `TC`）两个入口；`ICR` 为写 0 清除、写 1 无效且读出恒 1 的只写寄存器（RM 15.5.7），因此宏显式写全 5 个清除位；`SCON` 的 `RCIE`/`TCIE`/`TXEIE`/`FEIE`/`PEIE` 开关由驱动提供（`enable_*_interrupt` / `disable_*_interrupt`）；
+- 引脚：按 DS Rev1.20 表 3-2 端口复用表给出 `TxPin`/`RxPin` 的 AF 编号（LPUART0：TX = PA04(AF1)/PA07(AF6)/PA11(AF5)/PA14(AF5)，RX = PA03(AF1)/PA06(AF6)/PA10(AF5)/PA13(AF5)；LPUART1：TX = PA00(AF2)/PA01(AF1)/PA08(AF6)/PA15(AF5)，RX = PA02(AF1)/PA09(AF6)/PA12(AF5)）；RXD 默认打开内部上拉（RM 15.4.2 步骤 1）。
+
+未覆盖：传输时钟 SCLK 只用 PCLK（`SCON.SCLKSEL = 0b00`），XTL/RCL 时钟源与 XTL 下的 9600/4800 波特率调制方式（`BSEL`/`MODU`）未实现；单线半双工（`SCON.HDSEL`）、硬件流控（`RTSEN`/`CTSEN`）、多机通讯地址识别（`ADRDET`/`SADDR`/`SADEN`）未实现；中断驱动的状态机与回调通道未实现（只有绑定骨架与中断开关，宏不向用户交付字节）；不做 DMA。
+
+证据：三个料号 `cargo check --target thumbv6m-none-eabi` 无警告通过（L110/L13x/F420 回归同样零警告，零料号/双料号诊断不变）；板级例程包 `examples/ddl/hc32l021-core/`（HC32L021C8PB）新增 `lpuart0_echo`（115200 与 9600 两档轮询回环并逐字节断言、复位默认 4 MHz 下的最低可用波特率边界 15/16 baud）、`lpuart0_stopbits`（1 / 1.5 / 2 位停止位）、`lpuart0_interrupt`（`bind_lpuart_v4_interrupt!` 绑定、`on_rx_interrupt` 与 `on_tx_interrupt` 清除位互不干扰的寄存器级断言、中断收发计数核对）、`lpuart0_frame_error`（把 TXD 脚改配成开漏输出拉低产生 break，断言 `ISR.FE` 置位、阻塞读返回 `Err(Frame)`、`ICR` 清除后 `FE` 归零，并记录帧错误后 `SBUF` 的实际字节）、`lpuart0_parity`（Mode3 偶/奇组合矩阵，断言 `ISR.PE` 与 `Err(Parity)`）、`lpuart_dual`（LPUART0 115200 与 LPUART1 9600 并行、门控位与 `SCNT` 独立、交替收发互不串扰），连同既有 `blinky`/`blinky_rc48m48` 共 8 个 ELF 均通过 `cargo build --bins` 与 `cargo build --locked --release --bins` 目标链接（release text 2976~4124 字节，无警告），仓库根 `cargo fmt --all -- --check` 通过。
+
+审阅经过：驱动本身已通过两轮独立审阅（审阅 agent 只读 RM Rev1.20 / DS Rev1.20 / SDK Rev1.2.1 / PAC 与待审代码）。例程按 AGENTS.md 第 4 条只以上述手册、SDK 例程（`example/lpuart`）与定稿驱动代码为依据编写，不参考 STM32/Embassy 实现；例程与驱动之间发现的接口问题（宏生成的模块名与 `#[interrupt] fn <向量名>` 必然同名，见交付报告）按第 3 条流程报告，未改动驱动。
+
+板测状态：**未板测**（无板），待实测项为实际波特率与停止位线波形（示波器/逻辑分析仪）、帧错误后 `SBUF` 的实际字节与 `ISR.FE` 的置位时机（RM 15.3.5 未声明帧错误时接收的数据是否有效）、中断收发的 `RC`/`TC`/`FE`/`PE` 清除独立性实测；实测后升级 ✅。
+
+### HC32L021 hsi2c
+
+🧪 已编写待测试。`hc32-ddl-hal`（feature 同上）实现 HSI2C `ddl_v1`（RM Rev1.20 第 17 章，入口 `src/hsi2c.rs` + 寄存器后端 `src/hsi2c/hsi2c_v1.rs`）：**只实现主机侧**的阻塞轮询传输，并实现 `embedded-hal` 1.0 的 `I2c`（7 位与 10 位地址，`write`/`read`/`write_read`/`transaction`）。覆盖范围：
+
+- 传输序列：使能主机（`MCR.MEN = 1`）→ 等 `MSR.BBF = 0`（总线空闲）→ 清主机标志（`MSCR` 写 1 清除）→ `MTDR.CMD = 0b100` 生成（重复）START 并发送地址字节 → 逐字节写数据（`CMD = 0b000`）/ 下发接收命令（`CMD = 0b001`，`DATA = 字节数 - 1`）后从 `MRDR` 取数 → 末尾 `MTDR.CMD = 0b010` 发 STOP 并等 `MSR.SDF` → 按 RM 17.3.3.1「所有发送完成后应关闭 I2C 主机使能」清 `MCR.MEN`（RM 17.3.3.2：主机被禁用时发送缓冲区被持续清空，缓冲区空后 I2C 自动生成 STOP 条件——**关闭主机后总线上是否多出一个 STOP 待上板用逻辑分析仪核对**）；
+- 方向切换：相邻操作方向不同时，同一条 `CMD = 0b100` 命令即产生重复 START（RM 17.5.11 的命令语义就是「生成（重复）START」），与 `embedded-hal` 的 `transaction` 契约一致；
+- 地址：7 位按 `embedded-hal` 约定右对齐，线上字节为 `(地址 << 1) | R/W`；10 位按 I2C 标准（NXP UM10204 §3.1.11）发两字节编码，头字节 `0b1111_0_A9_A8_R`，10 位读的起始先发一次写方向地址再用重复 START 重发读头字节。**RM 17.5.11 的主机命令字只有 8 位 `DATA` 字段，手册没有描述主机的 10 位地址序列**，厂商 SDK 的主机接口（`HSI2C_MasterStart`）也只接受 8 位地址字节，故 10 位编码是按 I2C 标准推出的实现，尚未上板验证（已登记差异台账）；
+- 空缓冲读：长度为 0 的读仍产生地址阶段；此时没有接收命令可下发，而 RM 17.3.3.2 指出「主机已启用且正忙、发送缓冲区为空、`AUTOSTOP` 被清除」会让主机把 SCL 持续拉低，因此驱动在长度为 0 的读组之后补发一条「接收并丢弃 1 字节」命令（`CMD = 0b011`），使发送缓冲区始终有命令、主机对该字节发 NACK 后再发 STOP；
+- 时序：`t_SCL = (CLKHI + CLKLO + 2 + SCL_LATENCY) × 2^PRESCALE`（RM 表 17-1），在 `PRESCALE = 0..7` 中取与目标最接近的一档，并按 RM 表 17-3 校验 `CLKLO ≥ 3`、`CLKHI ≥ 1`、`SETHOLD ≥ 2`、`DATAVD ≥ 1` 且 `DATAVD ≤ CLKLO - SDA_LATENCY - 1`；四个字段各 6 位，超范围会被 PAC setter 静默截断，故推导阶段显式拒绝；实际速率由 `baudrate()` 报告；
+- 错误：`MSR.ALF`→`Error::ArbitrationLost`、`MSR.NDF`→`Error::NoAcknowledge`、`MSR.FEF`→`Error::Buffer`、`MSR.PLTF`→`Error::PinLowTimeout`（仅在 `Config::pin_low` 非 0 时可能，此时同时置 `MCFGR1.TIMECFG` 使 SCL 与 SDA 都纳入监视，RM 17.3.3.5）、软件等待超时→`Error::Timeout`；出错时软件复位主机并重新下发时序（RM 17.3.3.5 要求用 `MCR.RST` 终止当前命令，RM 17.5.2 复位会清掉除 `MCR` 外的全部主机寄存器）；
+- 引脚：SCL/SDA 按 DS Rev1.20 表 3-2 端口复用表配成**开漏输出**（RM 17.3.2：I2C 是线与总线，推挽输出会破坏线与语义），上拉电阻外接、驱动默认不使能内部上拉；PA02(SDA/AF7)、PA03(SDA/AF2)、PA10(SDA/AF6) 与 PA01(SCL/AF7)、PA04(SCL/AF2)、PA07(SCL/AF1)、PA11(SCL/AF6) 可选；
+- `set_low_voltage_level`（`GPIO_CTRL1.HSI2C_LSEL`，RM 7.3.8）按 RM 的字面语义实现（置 1 时 HSI2C 与 GPIO 的输入都按低电压电平识别），与 DS Rev1.20 表 5-22 注 2「该电平识别特性仅用于 I2C 通信，与 GPIO 端口输入特性无关」的表述冲突（已登记差异台账）。
+
+未覆盖：从机模式（`SCR0`/`SSR`/`SIER`/`SSCR`/`SCR1`/`SCR2`/`STAR`/`STDR`/`SRDR`/`SADDR`/`SASR`）完全未实现；中断驱动的状态机（`MIER` 与向量绑定）未实现，本驱动为纯阻塞；高速模式（`MCCR1` 时序）未实现；数据匹配（`MDMR`/`MCFGR1.MATCFG`）未实现；总线空闲超时（`MCFGR2.BUSIDLE`）未启用。
+
+证据：三个料号 `cargo check --target thumbv6m-none-eabi` 无警告通过（L110/L13x/F420 回归同样零警告）；板级例程包 `examples/ddl/hc32l021-core/`（HC32L021C8PB）新增 `hsi2c_master_rw`（7 位地址的 `write`/`read`/`write_read`/`transaction` 四类 API 与空读，100 kHz 与 400 kHz 两档与 `baudrate()` 比对，末尾单独一次事务后静默 3 s 供逻辑分析仪核对 STOP 波形）、`hsi2c_master_10bit`（10 位地址 0x2AA 的读写与「写向地址 + 重复 START + 读向头字节」两段序列）、`hsi2c_master_errors`（不应答→`Err(NoAcknowledge)`、总线被拉低且引脚低超时时→`Err(PinLowTimeout)`、引脚低超时关闭时→`Err(Timeout)`，并断言错误恢复后 `MSR.NDF`/`MSR.PLTF` 已清、`MCCR0` 时序已重新下发）、`hsi2c_master_clock`（RC48M 4/6/32/48 MHz 与 32 MHz 二分得 16 MHz 各档下复查 I2C 速率与 LPUART 波特率）、`hsi2c_lsel`（`GPIO_CTRL1.HSI2C_LSEL` 两种设置的寄存器位断言与交替事务），连同既有例程共 13 个 ELF 均通过 `cargo build --bins` 与 `cargo build --locked --release --bins` 目标链接（release text 4944~5532 字节，无警告），仓库根 `cargo fmt --all -- --check` 通过。
+
+审阅经过：驱动本身已通过两轮独立审阅（审阅 agent 只读 RM Rev1.20 / DS Rev1.20 / SDK Rev1.2.1 / PAC 与待审代码）。例程按 AGENTS.md 第 4 条只以上述手册、SDK 例程（`example/hsi2c`）与定稿驱动代码为依据编写，不参考 STM32/Embassy 实现。
+
+板测状态：**未板测**（无板，且板上无 I2C 从机），待实测项为：重复 START 与 STOP 的实际线波形、**主机使能关闭（`MCR.MEN = 0`）后总线上是否多出一个 STOP（优先级最高）**、10 位地址的两段序列、SCL/SDA 的 VOL/VOH 与 3.3 V / 1.8 V 下的电平识别窗口（`HSI2C_LSEL` 与 DS 表 5-22 注 2 的冲突项）、各时钟档位下的实际 SCL 频率；实测后升级 ✅。

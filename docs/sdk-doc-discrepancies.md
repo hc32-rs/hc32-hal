@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | HC32L110 | [hc32l110.md](sdk-doc-discrepancies/hc32l110.md) | 36 |
 | HC32L13x | [hc32l13x.md](sdk-doc-discrepancies/hc32l13x.md) | 9 |
-| HC32L021 | [hc32l021.md](sdk-doc-discrepancies/hc32l021.md) | 10 |
+| HC32L021 | [hc32l021.md](sdk-doc-discrepancies/hc32l021.md) | 20 |
 | HC32F420 | [hc32f420.md](sdk-doc-discrepancies/hc32f420.md) | 4 |
 
 ## HC32L110
@@ -89,3 +89,13 @@
 - GPIO · DS 与 RM 对端口复位状态的描述不一致
 - GPIO · 模拟端口状态下写 OUT/BSET/BCLR 是否更新锁存，手册未说明
 - SYSCTRL · XTL 起振时间由 DS 表 5-12 的 T_start 决定，远大于 STARTUP 计数值
+- GPIO · 端口复用表首列表头写作 AF0，与 Pxy_SEL 的编码定义相差一位
+- LPUART · RM 要求初始化时清 ICR 标志，SDK 的 LPUART_Init 未清
+- LPUART · RM 未说明 ISR.TC 在新帧开始时是否由硬件清零
+- HSI2C · 手册未描述主机的 10 位地址序列，SDK 主机接口只支持 8 位地址字节
+- HSI2C · SDK 主机波特率算法不校验 RM 表 17-3 的时序下限
+- HSI2C · RM 表 17-3 的上限约束与表 17-4 的示例配置内部不一致
+- HSI2C · RM 要求发送完成后关闭主机使能，SDK 的主机传输路径未关闭
+- GPIO · RM 7.3.8 与 DS 表 5-22 注 2 对 HSI2C_LSEL 作用范围的表述冲突
+- HSI2C · RM 17.5.6 的 MCFGR1 位表漏列 TIMECFG/RDMO/MATCFG 三个字段
+- HSI2C · SDK 用 MSR 整字写 MSCR 清标志，依赖两寄存器保留位同号的未定义行为

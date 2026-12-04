@@ -10,6 +10,9 @@ publish = false
 [dependencies]
 cortex-m = "0.7"
 cortex-m-rt = { version = "0.7", features = ["device"] }
+# HSI2C 例程要直接调用 `embedded-hal` 1.0 的 `I2c` trait（write /
+# read / write_read / transaction），需要能引用该 crate 的类型。
+embedded-hal = "1.0"
 hc32-ddl-hal = { path = "../../../hc32-ddl-hal", features = ["hc32l021c8pb", "rt", "memory-x"] }
 panic-halt = "1"
 

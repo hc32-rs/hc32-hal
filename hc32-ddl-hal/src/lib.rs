@@ -187,6 +187,33 @@ pub mod crc;
 #[cfg(all(wdt_ddl_v1, peri_wdt))]
 pub mod wdt;
 
+// HC32L021 的 LPUART（lpuart/ddl_v4）：波特率发生器在 LPUART 内部
+// （SCNT/BSEL/MODU，RM 15.3.4），不占用定时器；门控经 SYSCTRL
+// （PERI_CLKEN0.LPUART0/1），引脚复用经 GPIOA（gpio_ddl_v3_2）。
+// 与 HC32L110 的 `uart` 模块（LPUART `lpuart/ddl_v1`，波特率靠 BT
+// 定时器）是不同 IP，故独立成模块。
+#[cfg(all(
+    feature = "hc32l021",
+    feature = "_chip-selected",
+    lpuart_ddl_v4,
+    gpio_ddl_v3_2,
+    sysctrl_ddl_v2_3,
+    peri_lpuart0,
+    peri_lpuart1
+))]
+pub mod lpuart;
+// HC32L021 的 HSI2C（hsi2c/ddl_v1）：仅主机；门控经 SYSCTRL
+// （PERI_CLKEN0.HSI2C），引脚复用经 GPIOA。
+#[cfg(all(
+    feature = "hc32l021",
+    feature = "_chip-selected",
+    hsi2c_ddl_v1,
+    gpio_ddl_v3_2,
+    sysctrl_ddl_v2_3,
+    peri_hsi2c
+))]
+pub mod hsi2c;
+
 mod peripheral;
 // 引脚单例与 Peripherals 集合当前按系列手写（PAC 元数据暂缺引脚
 // 表），随家族 feature 门控；迁入元数据后按封装派生。
