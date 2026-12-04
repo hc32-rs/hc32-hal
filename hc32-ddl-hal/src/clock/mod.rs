@@ -34,9 +34,17 @@
 //! HCLK 分频完成切换，并同步设置 FLASH_WAIT；[`clocks`] 与 [`pclk1`]
 //! 返回配置后的频率。复位默认仍为 RCHCLKD 4 MHz。
 //!
+//! HC32L021（`sysctrl_ddl_v2_3`）的时钟模型与上述几族都不同，公开类型
+//! 独立放在 [`l021`]：系统时钟源为 RC48M（4/6/32/48 MHz）、EXTH
+//! （PA11 外部输入）、RCL（高性能/低功耗 × 32.768/38.4 kHz）与
+//! XTL/EXTL（32.768 kHz 晶振或 PA07 外部输入），只有一级 HCLK 分频、
+//! 没有 PLL 也没有 PCLK 分频，因此 `Clocks::pclk` 恒等于 `hclk`。
+//! 复位默认 RC48M 4 MHz、不分频（RM 6.6.2 SYSCTRL0 复位值 0x0000_8001）。
+//!
 //! [`sysctrl_v2_2`]: self::sysctrl_v2_2
 //! [`sysctrl_v3_1`]: self::sysctrl_v3_1
 //! [`sysctrl_v4`]: self::sysctrl_v4
+//! [`sysctrl_v2_3`]: self::sysctrl_v2_3
 
 #[cfg(sysctrl_ddl_v2_2)]
 pub(crate) mod sysctrl_v2_2;
@@ -66,6 +74,20 @@ use sysctrl_v4::DEFAULT_SYSCLK_HZ as BACKEND_SYS_HZ;
 mod f420;
 #[cfg(sysctrl_ddl_v4)]
 pub use f420::*;
+
+// HC32L021 的时钟模型（RC48M/EXTH/RCL/XTL + 单级 HCLK 分频，无 PLL、
+// 无 PCLK 分频）与 v2_2/v3_1 的 RCH/XTH/RCL/XTL/PLL 差异较大，公开
+// 类型独立放在 `l021`，寄存器操作在 `sysctrl_v2_3`。
+#[cfg(sysctrl_ddl_v2_3)]
+pub(crate) mod sysctrl_v2_3;
+#[cfg(sysctrl_ddl_v2_3)]
+use sysctrl_v2_3 as backend;
+#[cfg(sysctrl_ddl_v2_3)]
+use sysctrl_v2_3::DEFAULT_SYSCLK_HZ as BACKEND_SYS_HZ;
+#[cfg(sysctrl_ddl_v2_3)]
+mod l021;
+#[cfg(sysctrl_ddl_v2_3)]
+pub use l021::*;
 
 use core::sync::atomic::{AtomicU32, Ordering};
 
@@ -956,7 +978,7 @@ pub fn pclk1() -> Hertz {
 }
 
 // 各可配置时钟树在切换完成后写入；默认路径保持复位默认快照。
-#[cfg(any(sysctrl_ddl_v2_2, sysctrl_ddl_v3_1, sysctrl_ddl_v4))]
+#[cfg(any(sysctrl_ddl_v2_2, sysctrl_ddl_v3_1, sysctrl_ddl_v4, sysctrl_ddl_v2_3))]
 fn store_clocks(c: Clocks) {
     SYS_HZ.store(c.sys.0, Ordering::Relaxed);
     HCLK_HZ.store(c.hclk.0, Ordering::Relaxed);

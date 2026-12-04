@@ -61,6 +61,19 @@ const GPIO_DRIVER_BACKENDS: &[(&[&str], (&str, &str), &[(&str, &str)])] = &[
         ("gpio", "ddl_v3_1"),
         &[("SYSCTRL", "sysctrl_ddl_v4")],
     ),
+    // HC32L021：只适配 PA 端口（GPIOA = gpio/ddl_v3_2）。GPIOB 是
+    // gpio/ddl_v1 布局，但本系列 PB 端口只有 PB00 一个引脚且与 RESETB
+    // 复用，RM 7.3.1 说明其固定为数字输入上拉、寄存器表也没有
+    // PBDIR/PBOUT/PBADS/PBPU/PBOD，驱动无法（也不应）把它配成输出，
+    // 因此不纳入 GPIO 驱动集合。GPIOAUX（gpioaux/ddl_v1_3）只做
+    // HSI2C 电平/红外极性、TCLK、CTIM/ATIM3 的 ETR 与捕获输入、端口
+    // 输入滤波等辅助配置（本系列没有 MCO 输出），普通数字 GPIO 不依赖，
+    // 不入表。
+    (
+        &["GPIOA"],
+        ("gpio", "ddl_v3_2"),
+        &[("SYSCTRL", "sysctrl_ddl_v2_3")],
+    ),
 ];
 
 /// HAL 已适配的驱动后端：`((kind, version), 组合依赖)`。
@@ -94,6 +107,10 @@ const DRIVER_BACKENDS: &[((&str, &str), &[&str])] = &[
         ("sysctrl", "ddl_v4"),
         &["gpio_ddl_v3_1", "flash_ddl_v2", "adc_ddl_v3"],
     ),
+    // HC32L021 的 SYSCTRL ddl_v2_3：FLASH 等待周期经 FLASH（flash_ddl_v1，
+    // RM 4.2.2/4.2.3 的 BYPASS 写序列），EXTH/EXTL 外部时钟输入引脚
+    // （PA11/PA07）经 GPIOA（gpio_ddl_v3_2，RM 6.1.2.3/6.1.2.4）。
+    (("sysctrl", "ddl_v2_3"), &["gpio_ddl_v3_2", "flash_ddl_v1"]),
     (("bt", "ddl_v1"), &["gpio_ddl_v2", "sysctrl_ddl_v2_2"]),
     (("adt", "ddl_v1"), &["gpio_ddl_v2", "sysctrl_ddl_v2_2"]),
     (("lptim", "ddl_v1"), &["gpio_ddl_v2", "sysctrl_ddl_v2_2"]),
@@ -189,6 +206,9 @@ fn main() {
         "CARGO_FEATURE_HC32L13X_48PIN",
         "CARGO_FEATURE_HC32L13X_64PIN",
         "CARGO_FEATURE_HC32F420",
+        "CARGO_FEATURE_HC32L021",
+        "CARGO_FEATURE_HC32L021_14PIN",
+        "CARGO_FEATURE_HC32L021_20PIN",
     ];
     let mut chip_features = env::vars().map(|(name, _)| name).filter(|name| {
         name.starts_with("CARGO_FEATURE_HC32") && !INTERNAL_FEATURES.contains(&name.as_str())

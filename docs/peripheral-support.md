@@ -79,7 +79,7 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 | debug_active | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | ➖ |
 | dmac | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ⬜ | ➖ |
 | flash | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | [🧩](#hc32l110-flash) |
-| gpio | ⬜ | ⬜ | ⬜ | [🧩](#hc32f420-gpio) | ⬜ | ⬜ | [🧪](#hc32l110-gpio) |
+| gpio | ⬜ | ⬜ | ⬜ | [🧩](#hc32f420-gpio) | [🧪](#hc32l021-gpio) | ⬜ | [🧪](#hc32l110-gpio) |
 | gpioaux | ➖ | ➖ | ➖ | ⬜ | ⬜ | ➖ | ➖ |
 | gtim | ➖ | ➖ | ➖ | ⬜ | ⬜ | ➖ | ➖ |
 | hdiv | ⬜ | ➖ | ➖ | ➖ | ➖ | ⬜ | ➖ |
@@ -98,7 +98,7 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 | reset | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | ⬜ |
 | rtc | ➖ | ➖ | ➖ | ➖ | ⬜ | ⬜ | ⬜ |
 | spi | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| sysctrl | ⬜ | ⬜ | ⬜ | [🧩](#hc32f420-sysctrl) | ⬜ | ⬜ | [🧪](#hc32l110-sysctrl) |
+| sysctrl | ⬜ | ⬜ | ⬜ | [🧩](#hc32f420-sysctrl) | [🧪](#hc32l021-sysctrl) | ⬜ | [🧪](#hc32l110-sysctrl) |
 | tim | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | ➖ |
 | trng | ⬜ | ⬜ | ⬜ | ➖ | ⬜ | ⬜ | ➖ |
 | uart | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | [🧪](#hc32l110-uart) |
@@ -502,3 +502,33 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 ### HC32F420 sysctrl
 
 🧩 已编写缺例程。`hc32-ddl-hal` 实现 SYSCTRL `ddl_v4` 可配置时钟树（`clock/f420.rs` + `clock/sysctrl_v4.rs`）。`init(Config::default())` 保持原有行为：仅装载 RCL/RCH 出厂 TRIM，系统时钟为 RCH 24 MHz 经 DIV=6 得到的 RCHCLKD 4 MHz，HCLK=PCLK0=PCLK1=4 MHz。`Config { clock: Some(clock::Config { .. }) }` 开放 RCHCLKD、XTH、RCL、PLL 四源及 HCLK（/1~/512）、PCLK0/PCLK1（各 /1~/8）配置；RCH 支持 24/22.12 MHz 出厂校准档与全部 9 种 DIV 编码，RCL 支持 32.768/38.4 kHz 校准档，XTH 支持 8~32 MHz 晶振和 PD00 外部数字时钟输入。PLL 在写寄存器前校验 FIN=4~32 MHz（RCHCLKD 输入按 RM 3.2.5 收窄至 4~12 MHz）、FIN/DIVN=4~16 MHz、VCO=120~200 MHz、FOUT=15~84 MHz、MULM=2~63、DIVN=1~63，固定使用正常倍频输出（OEN=1、BYPASS=0）。切换前按新旧 HCLK 较高者提升 FLASH_WAIT，使用临时 HCLK 分频保证 RM 3.2 的“切换过程中 HCLK≤24 MHz”，重入时先离开并关闭旧 PLL 再恢复 TRIM，目标源稳定后切源、恢复最终分频并降低等待周期；CR0/CR2 的 CR3 解锁及 FLASH_WAIT 的 BYPASS 写序列均在临界区内完成，稳定等待带超时。XTH 晶振将 PD00/PD01 配为模拟，旁路将 PD00 配为数字输入、PD01 保持模拟并保持 GPIOD 门控。PLL 按 SDK 例程先开启 ADC0 BGR，借用 SysTick 以 HCLK 计时 20 µs（保存/恢复 CSR/RVR），再配置并使能 PLL；BGR 与 ADC0 门控保持开启。`clocks()` 与 `pclk1()` 在完成后同步更新。通用外设门控、MCO/PCLK 波形输出及 SWD 复用开关仍待对应驱动接入。证据：`cargo check -p hc32-ddl-hal --target thumbv7em-none-eabi --no-default-features --features hc32f420katb` 无警告通过；临时 no_std 最终链接程序使用 cortex-m-rt、memory.x 与 link.x，分别覆盖默认 4 MHz、RCH 24 MHz + PCLK0/PCLK1 分频、RCL 38.4 kHz、XTH 12 MHz 旁路、RCH→PLL 84 MHz + 双 APB 分频，五个 armv7e-m ELF 均在 release+LTO 下链接成功并包含对应频率断言。独立审阅按 RM Rev1.30、DS Rev1.20 与 SDK Rev1.3.1 核对通过，BGR 延时与重入 TRIM 顺序修订后复核通过。板测状态：未板测（无板），PLL 锁定、XTH 起振/旁路、FLASH_WAIT 边界及全排列重入仍需实测后升级 ✅。
+
+### HC32L021 gpio
+
+🧪 已编写待测试。`hc32-ddl-hal`（feature `hc32l021b8ub`/`hc32l021c8pb`/`hc32l021c8ub`）实现 GPIO `ddl_v3_2` 布局（RM Rev1.20 第 7 章，对照 SDK `driver/src/gpio.c`），寄存器后端 `gpio/gpio_v3_2.rs` 只服务 PA 端口（基址 0x4002_0C00）：`PINxx_SEL.SEL`（3 位，0 = GPIO）、`DIR`（1 = 输入）、`IN`/`OUT`、`ADS`（1 = 模拟，复位值 0x0000_93FF）、`PU`（复位值 0x0000_6C00）、`OD`，写路径用只写 W1 的 `BSET`/`BCLR`（整字只写目标引脚掩码，不对 `OUT` 做读-改-写），输出构造先写初值锁存再切 `DIR`。公共 API（`Flex`/`Input`/`Output`/`OutputOpenDrain` + embedded-hal 1.0 数字 trait）与 L110/L13x/F420 共享入口 `gpio/mod.rs`。本布局的两处能力差异已在 `Drive`/`Pull` 文档与后端注释中标明：器件没有驱动能力寄存器（无 `PxDR`），`set_dr` 为空操作；没有下拉寄存器（只有 `PU`），`set_pull(Pull::Down)` 直接 panic（静默退化为浮空输入会误导硬件接线）。覆盖范围：
+
+- 数字输入/推挽输出/开漏输出与内部上拉；PA00~PA09、PA12、PA15 复位默认为模拟端口，构造引脚时清对应 `ADS` 位；
+- 引脚单例按封装发放（`peripherals/peripherals_l021.rs`，DS Rev1.20 第 3 章引脚表）：TSSOP20（C8PB）/QFN20（C8UB）全部 16 个 PA，QFN14（B8UB）仅 PA00/PA02/PA03/PA09/PA10/PA11/PA12/PA13/PA14 共 9 个，编译期与期望位掩码 0xFFFF / 0x7E0D 比对；
+- **不发放 PB00**：它与 RESETB 复用（RM 7.1），RM 7.3.1 说明栏写明「PB00 固定为数字输入上拉状态」，RM 7.5.2 寄存器表也只有 `PBIN` 与四个中断寄存器（无 `PBDIR`/`PBOUT`/`PBADS`/`PBPU`/`PBOD`），硬件上无法作输出。上游 SVD 的 GPIOB 外设只列这几个寄存器，经核对与手册一致，属硬件真实情况而非数据缺失，因此未修改 SVD；
+- GPIOAUX（`gpioaux/ddl_v1_3`，与 GPIOA 同基址）只承载端口辅助配置：HSI2C 电平选择与红外极性（`CTRL1`，RM 7.3.8）、TCLK 选择与分频（`CTRL2`）、CTIM/ATIM3 的 ETR 与捕获输入选择（`TIMES`/`TIMCPS`）、端口输入滤波（`FLTCFG`，RM 7.3.6）；本系列没有 MCO 输出。普通数字 GPIO 不依赖，未接入。
+
+未覆盖：端口中断（HIE/LIE/RIE/FIE/STAT/ICLR）、复用功能编号 API（`PINxx_SEL` 的 AF1~AF7）、PA13/PA14 作 GPIO（需先置 `SYSCTRL1.SWD_USE_IO`，开关由 `clock::set_swd_pin_gpio` 提供）、PB00 输入、端口输入滤波（`GPIOAUX.FLTCFG`）。证据：三个料号 `cargo check --target thumbv6m-none-eabi` 无警告通过（L110/L13x/F420 回归通过，零料号/双料号诊断不变）；板级例程包 `examples/ddl/hc32l021-core/`（HC32L021C8PB）的 `blinky` 与 `blinky_rc48m48` 均通过 debug 与 release 链接（覆盖 PA12 低电平点亮的推挽输出与翻转）。独立审阅（只读 RM Rev1.20 / DS Rev1.20 / SDK Rev1.2.1 / PAC）核对位号、极性、复位值、`BSET`/`BCLR` 只写语义与「无 `PxDR`/无下拉寄存器」的判断，全部成立；第一轮提出的 3 项文档事实错误（DS 引脚表章号、PB00 描述的 RM 章号、GPIOAUX 误写 MCO）已修订，第二轮复核提出的复用表引用（改为 DS Rev1.20 表 3-2 端口复用表）与台账「模拟态写 OUT/BSET/BCLR」条目写序描述也已按实际代码改写（HAL 为 `set_level` → `set_sel(0)` → 清 `ADS` → `set_pull(None)` → `set_od(false)` → `set_dr` → 切 `DIR`，与 SDK `GPIO_Init` 的 `ADS`/`DIR` 先后相反）。板测状态：未板测（无板），待实测项为「模拟端口状态下写 `OUT`/`BSET` 锁存是否更新」（RM 表 7-1 标 W 但未说明，本系列 12/16 脚复位即模拟，影响面大于 L110/L13x，见差异台账）与「复位后端口是模拟态还是高阻输入」（RM 7.3.7 与 DS 3.2 说明栏表述不一致，见差异台账），实测后升级 ✅。
+
+### HC32L021 sysctrl
+
+🧪 已编写待测试。`hc32-ddl-hal`（feature 同上）实现 SYSCTRL `ddl_v2_3` 可配置时钟树（公开类型与切换流程 `clock/l021.rs` + 寄存器后端 `clock/sysctrl_v2_3.rs`，RM Rev1.20 第 6 章，对照 SDK `driver/src/sysctrl.c` 与 `mcu/common/system_hc32l021.c`）。本系列时钟模型与 L110/L13x/F420 差异过大（四源 RC48M/EXTH/RCL/XTL、无 PLL、只有一级 HCLK 分频、外设时钟等于 HCLK），因此公开类型独立放在 `clock/l021.rs` 并由 `clock/mod.rs` 以 `pub use l021::*` 导出，不复用 v2_2/v3_1 的 RCH/XTH/PLL 类型。覆盖范围：
+
+- 默认路径 `init(Config::default())`：装载 RC48M 4 MHz 出厂校准字（flash 0x0010_07BC，整字写入 `RC48M_CR`，RM 6.6.5），系统时钟保持复位默认 RC48M 4 MHz、不分频（`SYSCTRL0` 复位值 0x0000_8001），HCLK = 4 MHz，与 `clocks()` 快照一致；
+- 可配置路径 `Config { sys, rc48m, exth, rcl, xtl, hclk_pre }`：RC48M 四档（4/6/32/48 MHz，各有出厂校准字地址 0x0010_07BC/B8/B4/B0）、EXTH（PA11 外部有源时钟）、RCL（高性能/低功耗 × 32.768/38.4 kHz，校准字 0x0010_07A8/AC，低功耗档或入 `0x10000`）、XTL（32.768 kHz 晶振 PA06/PA07 模拟端口，或 PA07 的 EXTL 外部输入；`XTL_CR` 的 DRIVER/AMP_SEL/STARTUP 默认取复位值与 SDK 推荐值），HCLK 分频 /1~/128（`SYSCTRL0.HCLK_PRS`），最高 HCLK 48 MHz；
+- 配置校验（超出器件规格或封装能力时立刻 panic，不静默接受）：EXTH 限 4~24 MHz（DS Rev1.20 表 5-10）、EXTL 外部输入限 1 Hz~1 MHz（DS 表 5-11）、XTL 晶振固定 32.768 kHz（RM 6.1.2.4、DS 表 5-12）、HCLK ≤ 48 MHz；XTL/EXTL 需要 PA06/PA07，QFN14（B8UB）不引出这两脚且 DS 表 1.1 列出其外部低速晶振为「-」，因此按封装直接拒绝（`peripherals::has_pa_pin`）；
+- 切换流程按 RM 6.2.2.1：切换前按「旧 HCLK、新 HCLK、RC48M 中转频率经当前 `HCLK_PRS` 分频」三者最大值设置 `FLASH_CR.WAIT`（RM 4.2.2：≤24 MHz 为 0、24~48 MHz 为 1），装载并使能 RC48M 作为安全中转源，无条件先切回 RC48M 再切目标源，设置 `HCLK_PRS`，最后按新 HCLK 复位等待周期并关闭不再使用的源；`SYSCTRL0`/`SYSCTRL1` 的每次写入都先走 `SYSCTRL2` 的 0x5A5A/0xA5A5 解锁序列（RM 6.6.4）；
+- 运行期单项开关：`set_wakeup_by_rc48m`（深度休眠唤醒后强制 RC48M）、`set_swd_pin_gpio`（PA13/PA14 改 GPIO）、`set_xtl_always_on`；外设门控 `enable_peripheral`/`is_peripheral_enabled` 覆盖两个门控寄存器的全部 15 个 RW 位（RM 6.6.9/6.6.10），只用读-改-写（复位值含置位的保留位）；
+- 与手册/SDK 的差异处理：`set_flash_wait` 显式先开 `PERI_CLKEN0.FLASH` 门控（复位值 `0x8080_0000` 位 31 本就为 1，HAL 仍每次确保打开，不依赖复位态）；关闭 XTL 前先清 `SYSCTRL1.XTL_ALWAYS_ON`（复位为 1 时 `XTL_EN` 只可置位），且仅在 XTL/EXTL 确实使能时才动该位，避免默认初始化改变复位态；EXTL 旁路分支按「置 `EXTL_EN` + 清 `XTL_ALWAYS_ON` → 等 `XTL_CR.STABLE` → 最后清 `XTL_EN`」的顺序收尾（必须先解除 `XTL_ALWAYS_ON`，否则清 `XTL_EN` 无效）；写 `RCL_CR` 后按 6 个 RCL 周期补足加载间隔（RM 6.6.6）；换 RC48M 频率后重新等 `RC48M_CR.STABLE`（SDK 在 RC48M 已使能时跳过该等待）；`init_default` 有意不复现厂商 `SystemInit` 的 `FLASH_CR.RO = 1` 与 SysTick 配置。稳定等待超时按**源**区分并按等待期间的实际 HCLK 折算成轮询次数：RC48M/RCL 约 2 s，XTL/EXTL 约 5 s——DS Rev1.20 表 5-12 的 `T_start` 典型值高达 2000 ms（`STARTUP` 计数值只占其中一部分），原 2 s 对晶振路径不足；EXTH 无稳定标志不等待。
+
+未覆盖：低功耗模式切换本身（WFI/DeepSleep 归后续 power 模块）、XTL 停振检测（`XTL_CR` 的 DETEN/DETTIME/DETIE/FAULT_STATE）、`RESET_FLAG` 复位原因查询、`DEBUG_ACTIVE`、`PERI_RESET0/1` 外设复位、CTRIM 校准。证据：三个料号 `cargo check --target thumbv6m-none-eabi` 无警告通过（L110/L13x/F420 回归同样零警告）；板级例程包 `examples/ddl/hc32l021-core/`（HC32L021C8PB）的 `blinky`（默认 4 MHz 路径 + HCLK 断言）与 `blinky_rc48m48`（RC48M 4 MHz → 48 MHz 切换 + `FLASH_CR.WAIT=1` + HCLK 断言）均通过 debug 与 release 链接。
+
+审阅经过两轮独立审阅（审阅 agent 只读 RM Rev1.20 / DS Rev1.20 / SDK Rev1.2.1 / PAC 与待审代码，并反汇编核对 `set_flash_wait`、`enable_source`、`init` 的寄存器地址与写序列）。第一轮结论 PARTIAL：寄存器级未发现误用，提出的 3 项规格级缺陷（EXTH 频率范围、XTL/EXTL 频率无校验、B8UB 不支持 XTL 却开放）、2 项实现问题（稳定等待超时按循环次数计、`init` 无条件清 `XTL_ALWAYS_ON`）与 3 项文档事实错误（DS 引脚表章号、PB00 描述的 RM 章号、GPIOAUX 误写 MCO）已全部修订；重入 `init` 时首次 RC48M 等待的 HCLK 估计问题在修订时一并修正，等待与空转的周期数按 release 反汇编实测重新标定（RC48M/XTL 循环 7 周期、RCL 8 周期、`delay_cycles` 4 周期）。
+
+第二轮复核结论 FAIL，其意见逐条独立核实后全部成立并已修订：N1（严重）XTL 稳定等待超时对晶振/EXTL 路径不足——DS 表 5-12 `T_start` 典型 2000 ms，原 2 s 不够，改为按源给超时；N2（严重）`PERI_CLKEN0` 复位值此前依据本仓库 RM markdown 转换稿读作 7 位 `0x8080000`，回原始 PDF p.61 与 `hc32-ddl-data/svd/HC32L021.svd` 核对均为 `0x80800000`（位 31 FLASH 门控复位为使能），注释与台账结论随之反转——**教训：本仓库 RM/DS 的 markdown 转换稿在十六进制复位值上会丢位（`SYSCTRL1` 同样由 `0x0000008` 丢成 PDF 的 `0x00000008`），涉及复位值必须回原始 PDF 或 SVD 核对**；N3/N4 修正 DS 复用表与 ANALOG 列的表号引用；N5 EXTL 旁路分支原先未先清 `XTL_ALWAYS_ON` 就清 `XTL_EN`（按 RM 6.6.3 位 3 语义清零无效），已改为先解除再等 STABLE 再清 `XTL_EN`；N6 台账「模拟态写 OUT/BSET/BCLR」条目的 HAL 处理栏按实际写序改写（`set_level` → `set_sel(0)` → 清 `ADS` → `set_pull(None)` → `set_od(false)` → `set_dr` → 切 `DIR`，与 SDK `GPIO_Init` 的 `ADS`/`DIR` 先后相反）。
+
+差异台账 `docs/sdk-doc-discrepancies/hc32l021.md` 现登记 10 条（SDK 依赖复位默认开启的 FLASH 门控、XTL_ALWAYS_ON、RCL 加载间隔、SystemInit 的 RO/SysTick、markdown 转换稿丢位导致 PERI_CLKEN0 复位值误读、SDK 无条件 WAIT=1、SDK 换频未重新等 STABLE、DS 与 RM 端口复位态描述不一致、模拟态写 OUT 锁存手册未说明、XTL 起振时间由 `T_start` 决定）；其中 SystemInit 条目为「已确认（有意分歧）」、PERI_CLKEN0 复位值条目为「已确认（PDF + SVD 双源）」，其余标待验证。板测状态：未板测（无板），时钟切换实际频率、48 MHz 下 `FLASH_CR.WAIT=1` 的取指稳定性、写 `RC48M_CR` 后 STABLE 是否被硬件清零、XTL 起振（`T_start` 实测以校准 5 s 是否足够）与 EXTH/RCL/EXTL 路径待实测后升级 ✅。

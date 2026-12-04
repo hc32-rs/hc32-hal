@@ -16,6 +16,7 @@
 | --- | --- | --- |
 | HC32L110 | [hc32l110.md](sdk-doc-discrepancies/hc32l110.md) | 36 |
 | HC32L13x | [hc32l13x.md](sdk-doc-discrepancies/hc32l13x.md) | 9 |
+| HC32L021 | [hc32l021.md](sdk-doc-discrepancies/hc32l021.md) | 10 |
 | HC32F420 | [hc32f420.md](sdk-doc-discrepancies/hc32f420.md) | 4 |
 
 ## HC32L110
@@ -75,3 +76,16 @@
 - GPIO · RM 自身 GPIO_PUPD 复位值两处不一致
 - SYSCTRL · SDK 要求 PLL 启动前额外开启 ADC0 BGR
 - FLASH · DS 的 24 MHz 测试条件与 RM 等待周期边界不同
+
+## HC32L021
+
+- SYSCTRL · SDK 依赖复位默认开启的 FLASH 门控写 FLASH 配置寄存器
+- SYSCTRL · SYSCTRL1.XTL_ALWAYS_ON 复位为 1，SDK 关闭 XTL 时未先解除
+- SYSCTRL · RCL 校准值加载间隔手册有要求，SDK 未保证
+- SYSCTRL · 厂商 SystemInit 置 FLASH_CR.RO=1 并配置 SysTick，HAL 默认初始化不复现
+- SYSCTRL · RM markdown 转换稿丢一位导致 PERI_CLKEN0 复位值误读
+- SYSCTRL · SDK 切换时钟前无条件置 FLASH 等待周期为 1
+- SYSCTRL · SDK 换 RC48M 频率后未重新等待 STABLE
+- GPIO · DS 与 RM 对端口复位状态的描述不一致
+- GPIO · 模拟端口状态下写 OUT/BSET/BCLR 是否更新锁存，手册未说明
+- SYSCTRL · XTL 起振时间由 DS 表 5-12 的 T_start 决定，远大于 STARTUP 计数值

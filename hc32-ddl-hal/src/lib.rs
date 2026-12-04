@@ -19,10 +19,16 @@
 //! 据此开放驱动模块与 [`Peripherals`] 字段。应用只选完整料号，不感知
 //! IP 后端。
 //!
-//! 时钟能力按型号开放：HC32L110、HC32L13x 与 HC32F420 的
-//! [`Config::clock`] 可配置时钟树，不配置时保持复位默认 4 MHz；L13x
-//! 支持 RCH/XTH/RCL/XTL/PLL，F420 支持 RCHCLKD/XTH/RCL/PLL 及
-//! HCLK/PCLK0/PCLK1 分频。
+//! 时钟能力按型号开放：HC32L110、HC32L13x、HC32F420 与 HC32L021 的
+//! [`Config::clock`] 可配置时钟树，不配置时保持各自复位默认 4 MHz；
+//! L13x 支持 RCH/XTH/RCL/XTL/PLL，F420 支持 RCHCLKD/XTH/RCL/PLL 及
+//! HCLK/PCLK0/PCLK1 分频，L021 支持 RC48M（4/6/32/48 MHz）/EXTH/RCL/
+//! XTL 与 HCLK 分频（无 PLL、无 PCLK 分频）。
+//!
+//! HC32L021 只开放 PA 端口（PA00~PA15）：GPIOB 只有与 RESETB 复用的
+//! PB00，RM 7.3.1 说明其固定为数字输入上拉，无法作为输出，因此不发放。该布局
+//! 没有驱动能力寄存器（`Drive` 不产生寄存器效果）也没有下拉寄存器
+//! （`Pull::Down` 会 panic）。
 
 #![no_std]
 // 零料号：所有驱动模块都被 cfg 关闭，死代码警告无意义。
@@ -54,6 +60,10 @@ pub mod clock;
 // ADC0（PLL 的 BGR），默认路径也只使用这些已核对的实例。
 #[cfg(all(sysctrl_ddl_v4, peri_sysctrl, peri_gpiod, peri_flash, peri_adc0))]
 pub mod clock;
+// HC32L021：时钟树需要 SYSCTRL（sysctrl_ddl_v2_3）、FLASH（等待周期，
+// flash_ddl_v1）与 GPIOA（EXTH/EXTL 输入引脚，gpio_ddl_v3_2）。
+#[cfg(all(sysctrl_ddl_v2_3, peri_sysctrl, peri_gpioa, peri_flash))]
+pub mod clock;
 #[cfg(all(gpio_ddl_v2, sysctrl_ddl_v2_2, peri_gpio))]
 pub mod gpio;
 #[cfg(all(gpio_ddl_v3_3, sysctrl_ddl_v3_1, peri_gpio))]
@@ -69,6 +79,11 @@ pub mod gpio;
     peri_gpioc,
     peri_gpiod
 ))]
+pub mod gpio;
+// HC32L021：只适配 PA 端口（gpio_ddl_v3_2），门控经 sysctrl_ddl_v2_3 的
+// PERI_CLKEN0.GPIO。GPIOB（gpio_ddl_v1）只有与 RESETB 复用的 PB00，
+// RM 7.3.1 说明其固定为数字输入上拉，不开放。
+#[cfg(all(gpio_ddl_v3_2, sysctrl_ddl_v2_3, peri_sysctrl, peri_gpioa))]
 pub mod gpio;
 
 // 以下驱动还含 HC32L110 手写的实例单例与引脚复用表（PAC 元数据暂缺
@@ -181,6 +196,8 @@ pub mod peripherals;
 pub mod peripherals;
 #[cfg(all(feature = "hc32f420", feature = "_chip-selected"))]
 pub mod peripherals;
+#[cfg(all(feature = "hc32l021", feature = "_chip-selected"))]
+pub mod peripherals;
 mod time;
 pub use time::Hertz;
 
@@ -189,6 +206,8 @@ use peripherals::Peripherals;
 #[cfg(all(feature = "hc32l13x", feature = "_chip-selected"))]
 use peripherals::Peripherals;
 #[cfg(all(feature = "hc32f420", feature = "_chip-selected"))]
+use peripherals::Peripherals;
+#[cfg(all(feature = "hc32l021", feature = "_chip-selected"))]
 use peripherals::Peripherals;
 
 /// 初始化配置。
@@ -217,6 +236,17 @@ pub struct Config {
 /// 传入 [`clock::Config`] 可配置四个时钟源、PLL 与总线分频。
 #[derive(Default)]
 #[cfg(all(sysctrl_ddl_v4, feature = "_chip-selected"))]
+pub struct Config {
+    pub clock: Option<clock::Config>,
+}
+
+/// HC32L021 的初始化配置。
+///
+/// `clock = None` 时对齐厂商 `SystemInit` 的时钟动作（装载 RC48M 4 MHz
+/// 出厂校准字），系统时钟保持复位默认 RC48M 4 MHz、不分频；传入
+/// [`clock::Config`] 可配置 RC48M/EXTH/RCL/XTL 四个时钟源与 HCLK 分频。
+#[derive(Default)]
+#[cfg(all(sysctrl_ddl_v2_3, feature = "_chip-selected"))]
 pub struct Config {
     pub clock: Option<clock::Config>,
 }
@@ -293,6 +323,27 @@ fn init_pins() {
 /// 出厂 TRIM；提供时钟配置时按 RM 3.2 完成安全切换并更新频率快照。
 /// LQFP64 封装无未引出脚处理，GPIO 门控在构造引脚时按端口打开。
 #[cfg(all(feature = "hc32f420", feature = "_chip-selected"))]
+pub fn init(config: Config) -> Peripherals {
+    let peripherals = Peripherals::take();
+    if let Some(clock) = &config.clock {
+        clock::init(clock);
+    } else {
+        clock::init_default();
+    }
+    peripherals
+}
+
+/// 初始化 HAL（HC32L021），一次性发放全部外设单例。
+///
+/// `config.clock = None` 时对齐厂商 `SystemInit` 的时钟动作（装载 RC48M
+/// 4 MHz 出厂校准字），系统时钟保持复位默认 RC48M 4 MHz、不分频；提供
+/// 时钟配置时按 RM 6.2.2.1 完成切换并更新频率快照。
+///
+/// 本系列不做未引出脚处理：20 引脚封装引出全部 PA00~PA15；14 引脚封装
+/// 未引出的 PA01/PA04~PA08/PA15 保持复位默认的模拟端口状态（`ADS` 复位
+/// 值 0x0000_93FF），数字输入缓冲已断开，无需额外上拉。GPIO 门控
+/// （`PERI_CLKEN0.GPIO`，复位为关）在构造引脚时打开。
+#[cfg(all(feature = "hc32l021", feature = "_chip-selected"))]
 pub fn init(config: Config) -> Peripherals {
     let peripherals = Peripherals::take();
     if let Some(clock) = &config.clock {

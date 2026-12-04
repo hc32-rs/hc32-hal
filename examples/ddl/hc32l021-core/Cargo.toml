@@ -1,0 +1,22 @@
+[workspace]
+
+[package]
+name = "hc32l021-core"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+cortex-m = "0.7"
+cortex-m-rt = { version = "0.7", features = ["device"] }
+hc32-ddl-hal = { path = "../../../hc32-ddl-hal", features = ["hc32l021c8pb", "rt", "memory-x"] }
+panic-halt = "1"
+
+# 板上 Flash 为 64 KiB，调试构建也按大小优化。
+[profile.dev]
+opt-level = "s"
+
+[profile.release]
+opt-level = "s"
+lto = true

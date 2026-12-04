@@ -1,0 +1,228 @@
+//! HC32L021 引脚单例与外设集合。
+//!
+//! 结构与 [`super::peripherals_f420`] 一致：单一声明源（宏的 `pins` 段）
+//! 派生引脚单例、`SealedPin::pin_id`（`(port, bit)`）与 `Peripherals`
+//! 字段，发放集合在编译期与逐封装期望位掩码比对，防止门控漂移。引脚表
+//! 迁入 PAC 元数据后由元数据按封装派生（AGENTS.md「从具体型号选择
+//! 驱动」）。
+//!
+//! 本系列只有 PA00~PA15 十六个数字通用 IO（RM 7.1）。**不发放 PB00**：
+//! 它与 RESETB 复用，RM 7.3.1 说明栏写明「PB00 固定为数字输入上拉状态」，
+//! RM 7.5.2 寄存器表也只给出 PBIN 与中断寄存器（无 PBDIR/PBOUT/PBADS/
+//! PBPU/PBOD），无法作为输出使用。
+//!
+//! 封装差异（DS Rev1.20 第 3 章引脚表）：
+//!
+//! | 封装 | 料号 | 引出的 PA 引脚 |
+//! | --- | --- | --- |
+//! | TSSOP20 / QFN20 | C8PB / C8UB | PA00~PA15 全部 16 个 |
+//! | QFN14 | B8UB | PA00/PA02/PA03/PA09/PA10/PA11/PA12/PA13/PA14 共 9 个 |
+//!
+//! 三个封装都引出 PA12。
+//!
+//! 当前 HC32L021 适配了 GPIO（`gpio/ddl_v3_2`，仅 PA 端口）与 SYSCTRL
+//! 可配置时钟树（`sysctrl/ddl_v2_3`）；LPUART/SPI/ATIM3/CTIM 等实例的
+//! 驱动后端未适配，`Peripherals` 暂无外设字段，驱动逐个接入后按实例
+//! cfg 增加。
+//!
+//! 专用脚使用条件（DS Rev1.20 第 3 章引脚表、RM 6.6.3/7.5.2）：
+//!
+//! - PA13/SWDIO、PA14/SWCLK：复位默认为 SWD 调试端口（`ADS` 复位值
+//!   0x0000_93FF 的位 13/14 为 0 即数字端口，`PU` 复位值 0x0000_6C00
+//!   的位 13/14 为 1 即内部上拉）。作普通 GPIO 前须置
+//!   `SYSCTRL1.SWD_USE_IO`（[`crate::clock::set_swd_pin_gpio`]），否则
+//!   调试接口仍占用这两个引脚；
+//! - PA11/EXTH_IN：选择 `Sysclk::Exth` 时由时钟初始化接管为数字输入；
+//! - PA06/XTLO、PA07/XTLI（PA07 复用 EXTL_IN）：选择 `Sysclk::Xtl` 时
+//!   由时钟初始化接管（晶振模式两脚配为模拟端口，EXTL 模式 PA07 配为
+//!   数字输入）；
+//! - PA00~PA09、PA12、PA15 复位默认为模拟端口（`ADS` 复位值
+//!   0x0000_93FF），驱动在构造引脚时清对应位。
+
+// 引脚单例沿用手册引脚名（PA00 等）。
+#![allow(non_snake_case)]
+
+use crate::peripheral::{Peri, PeripheralType};
+
+macro_rules! l021_peripherals {
+    (
+        pins {
+            $(
+                $(#[doc = $pin_doc:expr])*
+                $pin:ident = ($port:literal, $bit:literal)
+            ),* $(,)?
+        }
+    ) => {
+        $(
+            $(#[doc = $pin_doc])*
+            #[allow(non_camel_case_types)]
+            #[derive(Copy, Clone)]
+            pub struct $pin { _private: () }
+
+            $(#[doc = $pin_doc])*
+            impl $pin {
+                /// 直接取得该引脚，绕过 [`crate::init`] 的独占检查。
+                ///
+                /// # Safety
+                ///
+                /// 调用方须保证同一引脚不被两处同时持有。
+                pub const unsafe fn steal() -> Peri<'static, Self> {
+                    unsafe { Peri::new_unchecked(Self { _private: () }) }
+                }
+            }
+
+            impl PeripheralType for $pin {}
+
+            // 与 gpio 驱动模块使用同一选择结果：GPIO 后端未开放时引脚
+            // 不实现 Pin（build.rs 的 GPIO_DRIVER_BACKENDS 已按实例核对
+            // GPIOA 集合与 sysctrl_ddl_v2_3 门控依赖）。
+            #[cfg(gpio_ddl_v3_2)]
+            impl crate::gpio::SealedPin for $pin {
+                fn pin_id(&self) -> crate::gpio::PinId {
+                    crate::gpio::PinId::new($port, $bit)
+                }
+            }
+
+            #[cfg(gpio_ddl_v3_2)]
+            impl crate::gpio::Pin for $pin {}
+        )*
+
+        /// 外设集合：每字段是对应单例的独占引用。
+        ///
+        /// 引脚单例属于 GPIO 驱动（后端 `gpio_ddl_v3_2`，只服务 PA
+        /// 端口）；HC32L021 的其他外设驱动尚未适配，暂无实例字段。
+        pub struct Peripherals {
+            $(
+                $(#[doc = $pin_doc])*
+                pub $pin: Peri<'static, $pin>,
+            )*
+        }
+
+        impl Peripherals {
+            /// 不经独占检查构造外设集合。
+            ///
+            /// # Safety
+            ///
+            /// 调用方须保证所有单例不被两处同时持有。
+            pub unsafe fn steal() -> Self {
+                unsafe {
+                    Self {
+                        $( $pin: $pin::steal(), )*
+                    }
+                }
+            }
+        }
+
+        /// 当前 cfg 组合下 PA 端口已发放引脚单例的位掩码（编译期按引脚
+        /// 声明派生），供文件尾部的封装集合校验比对。
+        const EMITTED_PIN_MASKS: [u16; 1] = {
+            let mut masks = [0u16; 1];
+            $(
+                { masks[$port] |= 1u16 << $bit; }
+            )*
+            masks
+        };
+    };
+}
+
+// 20 引脚封装（C8PB TSSOP20、C8UB QFN20）：PA00~PA15 全部引出
+// （DS Rev1.20 第 3 章引脚表的 TSSOP20/QFN20 列）。
+#[cfg(feature = "hc32l021-20pin")]
+l021_peripherals! {
+    pins {
+        /// 端口 PA 引脚（AIN0/VC0 模拟复用；复位默认为模拟端口）。
+        PA00 = (0, 0),
+        /// 端口 PA 引脚（VC1 模拟复用；复位默认为模拟端口）。
+        PA01 = (0, 1),
+        /// 端口 PA 引脚（AIN1/EXVREF 模拟复用；复位默认为模拟端口）。
+        PA02 = (0, 2),
+        /// 端口 PA 引脚（AIN2/LVD_IN0 模拟复用；复位默认为模拟端口）。
+        PA03 = (0, 3),
+        /// 端口 PA 引脚（复位默认为模拟端口）。
+        PA04 = (0, 4),
+        /// 端口 PA 引脚（AIN3 模拟复用；复位默认为模拟端口）。
+        PA05 = (0, 5),
+        /// 端口 PA 引脚，XTLO 晶振复用（时钟初始化可能接管，见模块文档）。
+        PA06 = (0, 6),
+        /// 端口 PA 引脚，XTLI/EXTL_IN 复用（时钟初始化可能接管，见模块文档）。
+        PA07 = (0, 7),
+        /// 端口 PA 引脚（VC0 模拟复用；复位默认为模拟端口）。
+        PA08 = (0, 8),
+        /// 端口 PA 引脚（AIN4 模拟复用；复位默认为模拟端口）。
+        PA09 = (0, 9),
+        /// 端口 PA 引脚（AIN5/VC1/LVD_IN1 模拟复用；复位默认为数字端口）。
+        PA10 = (0, 10),
+        /// 端口 PA 引脚，EXTH_IN 复用（AIN6 模拟复用；复位默认为数字端口）。
+        PA11 = (0, 11),
+        /// 端口 PA 引脚（AIN7/VC1 模拟复用；复位默认为模拟端口）。
+        PA12 = (0, 12),
+        /// 端口 PA 引脚，SWDIO 调试复用（复位默认调试端口，见模块文档）。
+        PA13 = (0, 13),
+        /// 端口 PA 引脚，SWCLK 调试复用（复位默认调试端口，见模块文档）。
+        PA14 = (0, 14),
+        /// 端口 PA 引脚（VC0 模拟复用；复位默认为模拟端口）。
+        PA15 = (0, 15),
+    }
+}
+
+// 14 引脚封装（B8UB QFN14）：只引出 PA00/PA02/PA03/PA09/PA10/PA11/
+// PA12/PA13/PA14（DS Rev1.20 第 3 章引脚表的 QFN14 列）。
+#[cfg(feature = "hc32l021-14pin")]
+l021_peripherals! {
+    pins {
+        /// 端口 PA 引脚（AIN0/VC0 模拟复用；复位默认为模拟端口）。
+        PA00 = (0, 0),
+        /// 端口 PA 引脚（AIN1/EXVREF 模拟复用；复位默认为模拟端口）。
+        PA02 = (0, 2),
+        /// 端口 PA 引脚（AIN2/LVD_IN0 模拟复用；复位默认为模拟端口）。
+        PA03 = (0, 3),
+        /// 端口 PA 引脚（AIN4 模拟复用；复位默认为模拟端口）。
+        PA09 = (0, 9),
+        /// 端口 PA 引脚（AIN5/VC1/LVD_IN1 模拟复用；复位默认为数字端口）。
+        PA10 = (0, 10),
+        /// 端口 PA 引脚，EXTH_IN 复用（AIN6 模拟复用；复位默认为数字端口）。
+        PA11 = (0, 11),
+        /// 端口 PA 引脚（AIN7/VC1 模拟复用；复位默认为模拟端口）。
+        PA12 = (0, 12),
+        /// 端口 PA 引脚，SWDIO 调试复用（复位默认调试端口，见模块文档）。
+        PA13 = (0, 13),
+        /// 端口 PA 引脚，SWCLK 调试复用（复位默认调试端口，见模块文档）。
+        PA14 = (0, 14),
+    }
+}
+
+// 封装集合校验：期望发放的 PA 位掩码，逐位取自 DS Rev1.20 第 3 章引脚
+// 表对应封装列（列内有引脚名的位为 1）。掩码是声明集合之外的独立校验
+// 源：增删引脚单例时必须同步更新，否则编译报错。
+#[cfg(feature = "hc32l021-20pin")]
+const EXPECTED_PIN_MASKS: [u16; 1] = [0xFFFF];
+#[cfg(feature = "hc32l021-14pin")]
+const EXPECTED_PIN_MASKS: [u16; 1] = [0x7E0D];
+
+const _: () = assert!(
+    EMITTED_PIN_MASKS[0] == EXPECTED_PIN_MASKS[0],
+    "hc32-ddl-hal: HC32L021 PA 引脚单例集合与所选封装的 DS Rev1.20 第 3 章引脚表引出集合不符，请核对 peripherals_l021.rs 的引脚声明",
+);
+
+/// 当前封装是否引出指定 PA 引脚（位号 0~15）。
+///
+/// 供时钟等按固定引脚号配置外设的模块做封装门控：例如 XTL 需要
+/// PA06/PA07，而 QFN14（B8UB）不引出这两脚（DS Rev1.20 表 1.1 也不支持
+/// XTL）。数据源与引脚单例集合相同（编译期派生），因此不会出现「发放了
+/// 单例但这里说不存在」的不一致。
+pub(crate) const fn has_pa_pin(bit: u8) -> bool {
+    bit < 16 && EMITTED_PIN_MASKS[0] & (1u16 << bit) != 0
+}
+
+impl Peripherals {
+    /// 以安全方式取得全部单例，第二次调用 panic。
+    ///
+    /// 独占检查与占用经 [`super::claim_peripherals`] 在 PRIMASK 临界区
+    /// 内完成；[`crate::init`] 在改动任何硬件前先领取，重复初始化不会
+    /// 先触碰外设。
+    pub(crate) fn take() -> Self {
+        super::claim_peripherals();
+        // safety: claim_peripherals 保证这是唯一一次构造。
+        unsafe { Self::steal() }
+    }
+}

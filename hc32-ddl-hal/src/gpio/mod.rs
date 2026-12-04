@@ -6,13 +6,16 @@
 //!
 //! 寄存器操作按 IP 后端拆分：HC32L110 等精简端口布局为 DDL v2
 //! （[`gpio_v2`]），HC32L13x 端口阵列为 DDL v3_3（[`gpio_v3_3`]），
-//! HC32F420 每端口一个独立实例、一份后端服务四个端口（[`gpio_v3_1`]）。
+//! HC32F420 每端口一个独立实例、一份后端服务四个端口（[`gpio_v3_1`]），
+//! HC32L021 只有 PA 端口的 DDL v3_2（[`gpio_v3_2`]）。
 //! 接入新布局时沿用本入口的公开类型与 embedded-hal trait 实现，仅把有
 //! 差异的寄存器操作移入新的私有 IP 文件（AGENTS.md「HAL 源码布局与
 //! 命名」）。
 //!
 //! 各布局都没有输出速度档位，只有驱动能力档位（v2/v3_3 的 PxDR、v3_1
 //! 的 GPIO_DRIVER），因此用 [`Drive`] 取代 Embassy STM32 HAL 的 `Speed`。
+//! HC32L021 的 v3_2 布局没有驱动能力寄存器，[`Drive`] 在该布局上不产生
+//! 寄存器效果；也没有下拉寄存器，[`Pull::Down`] 在该布局上会 panic。
 //!
 //! 写路径差异：v3_3 的 `set_high`/`set_low` 走位置位/位清零寄存器
 //! （PxBSET/PxBCLR，W1 位，整字只写目标引脚掩码，SDK `Gpio_SetIO`/
@@ -31,6 +34,7 @@
 //! [`gpio_v2`]: self::gpio_v2
 //! [`gpio_v3_3`]: self::gpio_v3_3
 //! [`gpio_v3_1`]: self::gpio_v3_1
+//! [`gpio_v3_2`]: self::gpio_v3_2
 
 #[cfg(gpio_ddl_v2)]
 mod gpio_v2;
@@ -75,6 +79,19 @@ use gpio_v3_1 as backend;
 #[cfg(gpio_ddl_v3_1)]
 pub(crate) use gpio_v3_1::setup_xth_pins as backend_setup_xth_pins;
 
+// HC32L021：只适配 PA 端口（`gpio/ddl_v3_2`）。该布局没有驱动能力寄存器
+// （`Drive` 不产生寄存器效果）也没有下拉寄存器（`Pull::Down` 会 panic），
+// 详见 `gpio_v3_2` 的模块文档。GPIOB（`gpio/ddl_v1`）只有与 RESETB 复用的
+// PB00，RM 7.3.1 说明其固定为数字输入上拉，不纳入驱动。
+#[cfg(gpio_ddl_v3_2)]
+mod gpio_v3_2;
+#[cfg(gpio_ddl_v3_2)]
+use gpio_v3_2 as backend;
+#[cfg(gpio_ddl_v3_2)]
+pub(crate) use gpio_v3_2::{
+    setup_exth_pin as backend_setup_exth_pin, setup_xtl_pins as backend_setup_xtl_pins,
+};
+
 use core::convert::Infallible;
 use core::marker::PhantomData;
 
@@ -106,6 +123,9 @@ impl From<Level> for bool {
 /// 上拉典型值约 80 kΩ、下拉典型值约 40 kΩ（VCC = 3.3 V；L110 DS
 /// 7.3.12、L13x DS Rev2.20 7.3.13.2、F420 DS Rev1.20 表 6-19，各侧
 /// 规格一致）。
+///
+/// **HC32L021（`gpio/ddl_v3_2`）没有下拉寄存器**（RM 7.5.2 只有 PxPU），
+/// [`Pull::Down`] 在该布局上会 panic；需要下拉请外接电阻。
 #[derive(Debug, Copy, Clone, Eq, PartialEq, Default)]
 pub enum Pull {
     /// 无上拉/下拉。
@@ -113,7 +133,7 @@ pub enum Pull {
     None,
     /// 上拉（PxPU / GPIO_PUPD.PU = 1）。
     Up,
-    /// 下拉（PxPD / GPIO_PUPD.PD = 1）。
+    /// 下拉（PxPD / GPIO_PUPD.PD = 1）。HC32L021 不支持，构造时 panic。
     Down,
 }
 
@@ -122,12 +142,16 @@ pub enum Pull {
 /// 复位默认为高驱动。电流规格：高驱动对应双驱规格（L13x 约 20 mA，
 /// DS 表 7-8 VOHD/VOLD 行；F420 双驱见 DS Rev1.20 表 6-18），低驱动
 /// 对应单驱规格（L110 DS 7.3.12、L13x DS 7.3.13.1、F420 表 6-18）。
+///
+/// **HC32L021（`gpio/ddl_v3_2`）没有驱动能力寄存器**（RM 7.3.1/7.5.2
+/// 均未列出），器件只有一档驱动能力，本参数在该布局上不产生任何寄存器
+/// 效果；[`Drive::Low`] 因此不会报错，只是被忽略。
 #[derive(Debug, Copy, Clone, Eq, PartialEq, Default)]
 pub enum Drive {
     /// 高驱动（PxDR / GPIO_DRIVER = 0），复位默认。
     #[default]
     High,
-    /// 低驱动（PxDR / GPIO_DRIVER = 1）。
+    /// 低驱动（PxDR / GPIO_DRIVER = 1）。HC32L021 上被忽略。
     Low,
 }
 

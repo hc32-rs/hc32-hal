@@ -62,6 +62,21 @@ hc32l136k8ta = ["dep:hc32-metapac", "hc32-metapac/hc32l136k8ta", "hc32l13x", "hc
 # F420 封装引脚子集不同，待逐个核对引脚表后再接入。
 hc32f420katb = ["dep:hc32-metapac", "hc32-metapac/hc32f420katb", "hc32f420", "_chip-selected"]
 
+# HC32L021（Cortex-M0+，目标 thumbv6m-none-eabi；GPIOA = gpio/ddl_v3_2，
+# SYSCTRL = sysctrl/ddl_v2_3，FLASH = flash/ddl_v1，hc32-ddl-data
+# docs/peripheral-versions.csv）。本系列只有 PA00~PA15 十六个数字通用
+# IO；GPIOB（gpio/ddl_v1）只有 PB00 一个引脚且与 RESETB 复用，RM 7.3.1
+# 说明栏写明「PB00 固定为数字输入上拉状态」，寄存器表也只给出 PBIN 与中断
+# 寄存器（无 PBDIR/PBOUT/PBADS/PBPU/PBOD），因此 GPIO 驱动不开放 B
+# 端口。
+# 封装差异（DS Rev1.20 第 3 章引脚表）：B8UB QFN14 只引出 PA00/PA02/
+# PA03/PA09/PA10/PA11/PA12/PA13/PA14 九个 IO，带出 hc32l021-14pin；
+# C8PB TSSOP20 与 C8UB QFN20 引出全部 PA00~PA15，带出 hc32l021-20pin。
+# 三个封装都引出 PA12。
+hc32l021b8ub = ["dep:hc32-metapac", "hc32-metapac/hc32l021b8ub", "hc32l021", "hc32l021-14pin", "_chip-selected"]
+hc32l021c8pb = ["dep:hc32-metapac", "hc32-metapac/hc32l021c8pb", "hc32l021", "hc32l021-20pin", "_chip-selected"]
+hc32l021c8ub = ["dep:hc32-metapac", "hc32-metapac/hc32l021c8ub", "hc32l021", "hc32l021-20pin", "_chip-selected"]
+
 # 内部标记：任一公开料号 feature 都带出。dep: 语法不注册裸
 # hc32-metapac feature，src 与 build.rs 以此 cfg 判断“已选料号”。
 _chip-selected = []
@@ -95,3 +110,12 @@ hc32l13x-64pin = []
 # 内部派生 feature：HC32F420 手写引脚表的适用范围，同上不要单独启用。
 # 引脚名沿用手册 PA00 等写法，单例按 (端口, 位号) 派生。
 hc32f420 = []
+
+# 内部派生 feature：HC32L021 手写引脚表与封装差异的适用范围，同上不要
+# 单独启用。引脚名沿用手册 PA00 等写法，单例按 (端口, 位号) 派生。
+hc32l021 = []
+# 14 引脚封装（B8UB QFN14）：只发放 PA00/PA02/PA03/PA09/PA10/PA11/
+# PA12/PA13/PA14。
+hc32l021-14pin = []
+# 20 引脚封装（C8PB TSSOP20、C8UB QFN20）：PA00~PA15 全部发放。
+hc32l021-20pin = []
