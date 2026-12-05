@@ -1,6 +1,28 @@
 # HC32L021 core 例程
 
-本包是自制最小系统板，芯片为 **HC32L021C8PB**（Cortex-M0+，64 KiB Flash，TSSOP20，PA00~PA15 共 16 个 IO 全部引出）。在本目录运行 `cargo build --locked --release --bins`，将 `target/thumbv6m-none-eabi/release/` 下选定的同名 ELF 用支持该芯片的调试器烧录并复位。
+本包是自制最小系统板，芯片为 **HC32L021C8PB**（Cortex-M0+，64 KiB Flash，TSSOP20，PA00~PA15 共 16 个 IO 全部引出）。在本目录运行 `cargo build --locked --release --bins`，将 `target/thumbv6m-none-eabi/release/` 下选定的同名 ELF 烧录并复位。
+
+## 烧录方式（probe-rs + 自定义目标定义）
+
+调试器为 CherryUSB CMSIS-DAP（VID 0x0d28 / PID 0x0204）。上游 probe-rs 没有 HC32L021 目标，用 SDK 自带的官方 CMSIS-Pack 生成目标定义后加载：
+
+```sh
+target-gen pack ../../../../xh_ddl_sdk/HC32L021_DDL_Rev1.2.1/mcu/GCC/config/HDSC.HC32L02x.1.1.0.pack generated
+mkdir -p ~/.probe-rs/targets
+cp generated/HC32L02x-Series.yaml ~/.probe-rs/targets/
+```
+
+烧录/复位时传 `--chip HC32L021C8PB --chip-description-path ~/.probe-rs/targets/HC32L02x-Series.yaml`：
+
+```sh
+probe-rs download --chip HC32L021C8PB \
+    --chip-description-path ~/.probe-rs/targets/HC32L02x-Series.yaml \
+    target/thumbv6m-none-eabi/release/blinky
+probe-rs reset --chip HC32L021C8PB \
+    --chip-description-path ~/.probe-rs/targets/HC32L02x-Series.yaml
+```
+
+例程结果按「指示灯约定」由 LED 呈现，也可以在例程运行时用 SWD 读 GPIO 输出寄存器自助判定（PA_OUT = `0x4002_0D08`，bit12 为 1 即 LED 熄灭 = 通过）。
 
 ## 指示灯约定
 
@@ -14,7 +36,7 @@ LED 接在 PA12（TSSOP20 第 20 脚），**低电平点亮**（阳极接 VCC，
 | LED 连闪 3 次后熄灭 | 未接从机，相关检查被跳过（见各例程说明） |
 | LED 连闪 5 次后等待 5 秒 | 提示临时短接一根线（见 `hsi2c_master_errors`） |
 
-包内不引入 SEGGER RTT 等日志依赖，结果通过 LED 呈现；需要看具体数值时用调试器读例程里的 `static` 变量（如 `lpuart0_frame_error` 的 `FRAME_BYTE`）。
+包内不引入 SEGGER RTT 等日志依赖，结果通过 LED 呈现；需要看具体数值时用调试器读例程里的 `static` 变量（如 `lpuart1_frame_error` 的 `FRAME_BYTE`）。
 
 ## 例程一览
 
@@ -22,12 +44,12 @@ LED 接在 PA12（TSSOP20 第 20 脚），**低电平点亮**（阳极接 VCC，
 | --- | --- | --- |
 | blinky | PA12（TSSOP20 第 20 脚）接低电平点亮的 LED：LED 阳极接 VCC，阴极经限流电阻接 PA12 | 每 500 ms 翻转一次（约 1 Hz）；上电初始为熄灭 |
 | blinky_rc48m48 | 同上 | 同样约 1 Hz 闪烁；若时钟切换未生效（仍为 4 MHz）而延时按 48 MHz 计，每段会慢约 12 倍（约 6 s），一眼可辨 |
-| lpuart0_echo | PA11（第 16 脚，LPUART0_TXD）短接 PA10（第 15 脚，LPUART0_RXD） | LED 常亮→熄灭；115200 与 9600 两档回环字节逐个比对通过，并核对复位默认 4 MHz 下的最低可用波特率边界 |
-| lpuart0_stopbits | 同上 | LED 常亮→熄灭；1 位 / 1.5 位 / 2 位停止位各跑一遍回环，PA11 上连发 0x00 便于用示波器量停止位宽度 |
-| lpuart0_interrupt | 同上 | LED 常亮→熄灭；接收中断收到的字节数与内容、发送完成中断次数均核对通过 |
-| lpuart0_frame_error | 同上 | LED 常亮→熄灭，随后用「分隔闪 + 8 位二进制」显示帧错误后 `SBUF` 里的实际字节（低位在前） |
 | lpuart0_parity | PA11（第 16 脚，LPUART0_TXD）→ PA02（第 3 脚，LPUART1_RXD），PA01（第 2 脚，LPUART1_TXD）→ PA10（第 15 脚，LPUART0_RXD） | LED 常亮→熄灭；偶/奇校验一致时传输正常、不一致时接收端报 `Err(Parity)` |
 | lpuart_dual | PA11（第 16 脚）→ PA10（第 15 脚），PA01（第 2 脚）→ PA02（第 3 脚） | LED 常亮→熄灭；LPUART0（115200）与 LPUART1（9600）同时工作、交替收发互不串扰 |
+| lpuart1_echo | PA01（第 2 脚，LPUART1_TXD）→ 调试器串口 RX；调试器串口 TX → PA02（第 3 脚，LPUART1_RXD）；主机运行 `python3 uart_proxy.py echo` | LED 常亮→熄灭；经调试器 CDC 的 115200 与 9600 两档回环字节逐个比对通过，并核对 48 MHz 下的最低可用波特率边界 |
+| lpuart1_stopbits | 同上；主机运行 `python3 uart_proxy.py stopbits` | LED 常亮→熄灭；1 位 / 1.5 位 / 2 位停止位各跑一遍经 CDC 的回环（代理丢弃 0x00），PA01 上连发 0x00 便于用示波器量停止位宽度 |
+| lpuart1_interrupt | 同上；主机运行 `python3 uart_proxy.py interrupt` | LED 常亮→熄灭；接收中断收到的字节数与内容、发送完成中断次数均核对通过 |
+| lpuart1_frame_error | 同上；主机运行 `python3 uart_proxy.py frameerr` | LED 常亮→熄灭，随后用「分隔闪 + 8 位二进制」显示帧错误后 `SBUF` 里的实际字节（低位在前）；主机检测到芯片 TX 拉低后回敬一次模拟 break |
 | hsi2c_master_rw | PA10（第 15 脚，SDA）、PA11（第 16 脚，SCL），两者各经 4.7 kΩ 上拉接 VCC；接 7 位地址 0x50 的从机 | LED 常亮→熄灭；`write` / `read` / `write_read` / `transaction` 四类 API 与空读均通过；末尾单独一次事务后静默 3 s，供逻辑分析仪看 STOP 波形 |
 | hsi2c_master_10bit | 同上；接 **10 位地址 0x2AA** 的从机 | LED 常亮→熄灭；10 位地址的写、读、`write_read`、`transaction` 均通过；线上两段序列（写向地址 + 重复 START + 读向头字节）待逻辑分析仪核对 |
 | hsi2c_master_errors | 同上（不接从机）；按提示把 SDA（PA10，第 15 脚）短接到 GND | LED 常亮→熄灭；NACK、引脚低超时、软件超时三条错误路径与错误恢复均核对通过 |
@@ -38,6 +60,24 @@ LED 接在 PA12（TSSOP20 第 20 脚），**低电平点亮**（阳极接 VCC，
 
 - `blinky` 走 `hc32_ddl_hal::init(Config::default())` 默认路径——装载 RC48M 4 MHz 出厂校准字（flash `0x0010_07BC`），系统时钟保持复位默认 RC48M 4 MHz、不分频（RM 6.6.2 `SYSCTRL0` 复位值 `0x0000_8001`），并用 `clock::clocks()` 断言 HCLK 为 4 MHz。
 - `blinky_rc48m48` 传入 `clock::Config { rc48m: Rc48mFreq::Mhz48, .. }`，把 RC48M 从复位默认 4 MHz 切到 48 MHz 档（整字加载 `0x0010_07B0` 的出厂校准字，RM 6.2.2.2），并按 RM 4.2.2 把 `FLASH_CR.WAIT` 置 1（HCLK > 24 MHz）。延时按切换后的 HCLK 计算，所以闪烁周期仍应约 1 Hz。
+
+## 调试器串口（CDC）与主机代理
+
+`lpuart1_*` 系列例程把 LPUART1（PA01/PA02）接到调试器（CherryUSB CMSIS-DAP）的 CDC 串口，板上没有回环线——TX 和 RX 是到主机的两根独立导线。回环由主机代理完成：`uart_proxy.py`（需 pyserial）把收到的每个字节原样发回，各例程对应不同模式：
+
+| 模式 | 例程 | 代理行为 |
+| --- | --- | --- |
+| `echo` | lpuart1_echo | 115200 档回环完一段报文后立即把串口切到 9600，再回环第二段 |
+| `stopbits` | lpuart1_stopbits | 非 0x00 字节回环，0x00 一律丢弃（连发段不回环，避免污染下一段） |
+| `interrupt` | lpuart1_interrupt | 全部字节回环 |
+| `frameerr` | lpuart1_frame_error | 回环首个 0x3C 后立即降波特率连发两个 0x00 模拟 break，等芯片恢复后回环第二个 0x3C |
+
+跨 CDC 的波特率要点：
+
+- **主机必须按芯片的实际波特率采样**。复位默认 4 MHz 时 115200 的量化误差达 −3.55 %（实际 111111），主机按标称值采样会在帧尾采错；例程因此都配到 RC48M 48 MHz，115200 的实际值为 115384（+0.16 %），代理按 115384/9600 打开串口。
+- 例程在换档前留了间隙（echo 500 ms；frameerr 重建前 50 ms），给主机留出切换/恢复 CDC 波特率的时间。
+- **模拟 break**：本调试器的 CDC 不支持 `TIOCSBRK` ioctl（Errno 25），`tcsendbreak` 在 macOS 上有约 400 ms 固定延迟，都不可控。代理用「降到 9600 连发两个 0x00」模拟 break（每个约 0.94 ms 低电平，合计约 2 ms，对 115384 采样等于 20+ 帧的 break），芯片侧 `ISR.FE` 稳定置位。
+- 需要看数值时用调试器读例程的 static 变量或寄存器：`FRAME_BYTE`（`lpuart1_frame_error`）、PA_OUT = `0x4002_0D08`、LPUART1 寄存器基址 `0x4000_8000`（SBUF/SCON/ISR/SCNT 偏移 0x00/0x04/0x10/0x18）。
 
 ## LPUART 引脚选择依据
 
@@ -87,10 +127,10 @@ PCLK 提高后 LPUART 的量化误差迅速变小（48 MHz 下 115200 的实际�
 ### 波特率实测方法
 
 1. 用示波器或逻辑分析仪接 PA11（LPUART0_TXD）或 PA11（HSI2C_SCL），地线接 AVSS/DVSS（第 7 脚）。
-2. 运行 `lpuart0_echo`（LPUART）或 `hsi2c_master_rw`（HSI2C）。
+2. 运行 `lpuart1_echo`（LPUART）或 `hsi2c_master_rw`（HSI2C）。
 3. LPUART：测一个位周期的宽度 `T`，实际波特率 = `1 / T`；与例程报告的 `baudrate()` 比对（差值应在上面的量化误差范围内）。
 4. HSI2C：测 SCL 的一个完整周期（上升沿到上升沿），实际 SCL 频率 = `1 / T`；与 `baudrate()` 比对。
-5. 停止位宽度：运行 `lpuart0_stopbits`，测 PA11 上高电平脉冲的宽度（数据位全 0 时高电平只出现在停止位），115200 baud 下 1 位 / 1.5 位 / 2 位分别是 8.68 µs / 13.02 µs / 17.36 µs。
+5. 停止位宽度：运行 `lpuart1_stopbits`，测 PA01 上高电平脉冲的宽度（数据位全 0 时高电平只出现在停止位），115200 baud 下 1 位 / 1.5 位 / 2 位分别是 8.68 µs / 13.02 µs / 17.36 µs。
 
 ## 引脚注意事项
 
@@ -112,12 +152,24 @@ SPI/ATIM3/CTIM/IWDT/ADC/VC/RTC/TRNG 等外设的驱动后端仍未适配。手�
 
 ## 构建与板测状态
 
-全部 13 个例程（既有 2 个 + 新增 11 个）均已通过目标芯片的 debug 与 release 链接（`cargo build --bins`、`cargo build --locked --release --bins`），无警告；仓库根与本包目录的 `cargo fmt --all -- --check` 均通过。
+全部例程（13 个：时钟 2 + LPUART 6 + HSI2C 5，删去了已被 `lpuart1_*` 取代且未板测的 `lpuart0_echo`/`lpuart0_stopbits`/`lpuart0_interrupt`/`lpuart0_frame_error`）均通过目标芯片的 debug 与 release 链接（`cargo build --bins`、`cargo build --locked --release --bins`），无警告；仓库根与本包目录的 `cargo fmt --all -- --check` 均通过。
 
-板测状态：**未板测**（本机无板）。各例程的断言都需要实物接线与仪器才能判定，上板后按例程记录实测结果、外设实例、IP 版本与观察到的行为，重点待实测项：
+板测状态（2026-12-05，CherryUSB CMSIS-DAP + probe-rs 自定义目标定义，判定方式见「指示灯约定」与烧录小节）：
 
-- LPUART 实际波特率与停止位波形（示波器/逻辑分析仪）；
-- 帧错误后 `SBUF` 的实际字节与 `ISR.FE` 的置位时机（RM 15.3.5 未声明帧错误时接收的数据是否有效）；
-- 中断收发的标志清除独立性（`RC`/`TC`/`FE`/`PE` 各自独立清除）；
-- HSI2C 的重复 START 序列、10 位地址两段序列、以及**主机使能关闭（`MCR.MEN = 0`）后总线上是否多出一个 STOP**（RM 17.3.3.2：主机被禁用时发送缓冲区被持续清空，缓冲区空后 I2C 自动生成 STOP 条件）——这是优先级最高的待实测项；
-- HSI2C 的 VOL/VOH 与 3.3 V / 1.8 V 下的电平识别窗口（`HSI2C_LSEL` 与 DS 表 5-22 注 2 的冲突项）。
+| 例程 | 结果 | 实测记录 |
+| --- | --- | --- |
+| blinky | ✅ | 用户目视约 1 Hz 闪烁；SWD 读 PA_OUT（0x4002_0D08）bit12 每 500 ms 翻转，复位默认 4 MHz 路径 + HCLK 断言通过 |
+| blinky_rc48m48 | ✅ | 用户目视闪烁周期仍约 1 Hz（若未真正切到 48 MHz 会慢约 12 倍），时钟切换 + `FLASH_CR.WAIT` 生效 |
+| hsi2c_master_clock | ✅ | 上电约 3 s 后 LED 熄灭（SWD 读 bit12=1）；RC48M 4/6/32/48 MHz（含 32 MHz 二分 16 MHz）各档下 I2C 速率与 UART 波特率复查全部通过 |
+| lpuart1_echo | ✅ | 48 MHz 下 115384/9600 两档经 CDC 回环各 27 字节逐字节比对通过（代理日志）；含 48 MHz 最低波特率边界检查（183 baud 溢出、184 baud 可配，`baudrate()`=184） |
+| lpuart1_stopbits | ✅ | 1/1.5/2 位停止位三档回环各 16 字节全对（回环 48 字节、丢弃连发 0x00 共 12288 字节）；停止位线波形待示波器 |
+| lpuart1_interrupt | ✅ | 0x5A/0xA5 标志独立性 + 22 字节 `PATTERN` 中断收发（计数/异或）+ `TC` 发送完成中断全对；`wait_frame` 与 RX 等待上限已按 CDC 延迟放宽 |
+| lpuart1_frame_error | ✅（连续 3 次） | FE 置位 → `Err(Frame)` → ICR 清除 → `SBUF` 两次读取一致 → 恢复后链路可用全链通过；`FRAME_BYTE` = 0x00（break 帧数据位全 0，SWD 实测）；host 用「9600 baud 两个 0x00」模拟 break |
+| lpuart0_parity / lpuart_dual | 未测 | 需 PA10↔PA11 回环线或双 UART 交叉线，本次接线只有调试器串口（PA01/PA02） |
+| hsi2c_master_rw / _10bit / _errors / hsi2c_lsel | 未测 | 需 I2C 上拉 + 0x50/0x2AA 从机或临时短接 SDA-GND，本次未接 |
+
+经板测佐证的关键结论：
+
+- **时钟树**：复位默认 4 MHz 与 48 MHz 切换（含 `FLASH_CR.WAIT=1`）在板上稳定运行；所有 `lpuart1_*` 例程均以 48 MHz 全速跑通，取指稳定。剩余待实测：写 `RC48M_CR` 后 STABLE 位行为、XTL/EXTH/RCL 路径（板无晶振）。
+- **GPIO**：PA12 推挽输出、翻转、低电平点亮全部符合预期（blinky 系列佐证）。剩余待实测：复位后模拟端口写 `OUT` 锁存行为、复位后端口态（模拟 vs 高阻）。
+- **LPUART（LPUART1 实例，IP `ddl_v4`）**：轮询回环、两档波特率量化、停止位三档、中断收发与标志清除独立、帧错误全链路与 `FRAME_BYTE` 均实测通过。剩余待实测：线波形（示波器）、`lpuart0_parity`/`lpuart_dual` 对应的校验模式与双实例并行（需补线）。

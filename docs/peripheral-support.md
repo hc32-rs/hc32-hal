@@ -79,17 +79,17 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 | debug_active | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | ➖ |
 | dmac | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ⬜ | ➖ |
 | flash | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | [🧩](#hc32l110-flash) |
-| gpio | ⬜ | ⬜ | ⬜ | [🧩](#hc32f420-gpio) | [🧪](#hc32l021-gpio) | ⬜ | [🧪](#hc32l110-gpio) |
+| gpio | ⬜ | ⬜ | ⬜ | [🧩](#hc32f420-gpio) | [✅](../examples/ddl/hc32l021-core/README.md#构建与板测状态) | ⬜ | [🧪](#hc32l110-gpio) |
 | gpioaux | ➖ | ➖ | ➖ | ⬜ | ⬜ | ➖ | ➖ |
 | gtim | ➖ | ➖ | ➖ | ⬜ | ⬜ | ➖ | ➖ |
 | hdiv | ⬜ | ➖ | ➖ | ➖ | ➖ | ⬜ | ➖ |
-| hsi2c | ➖ | ➖ | ➖ | ➖ | [🧪](#hc32l021-hsi2c) | ➖ | ➖ |
+| hsi2c | ➖ | ➖ | ➖ | ➖ | [🧪](#hc32l021-hsi2c)（时钟档位已板测，见下） | ➖ | ➖ |
 | i2c | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
 | i2s | ⬜ | ➖ | ➖ | ➖ | ➖ | ⬜ | ➖ |
 | iwdt | ➖ | ➖ | ➖ | ⬜ | ⬜ | ➖ | ➖ |
 | lcd | ➖ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | ➖ |
 | lptim | ➖ | ➖ | ➖ | ➖ | ➖ | ⬜ | [🧪](#hc32l110-lptim) |
-| lpuart | ⬜ | ➖ | ➖ | ➖ | [🧪](#hc32l021-lpuart) | ⬜ | [🧪](#hc32l110-lpuart) |
+| lpuart | ⬜ | ➖ | ➖ | ➖ | [✅](../examples/ddl/hc32l021-core/README.md#构建与板测状态)（覆盖 LPUART1 实例） | ⬜ | [🧪](#hc32l110-lpuart) |
 | lvd | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | opa | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | ➖ |
 | pca | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | [🧪](#hc32l110-pca) |
@@ -98,7 +98,7 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 | reset | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | ⬜ |
 | rtc | ➖ | ➖ | ➖ | ➖ | ⬜ | ⬜ | ⬜ |
 | spi | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| sysctrl | ⬜ | ⬜ | ⬜ | [🧩](#hc32f420-sysctrl) | [🧪](#hc32l021-sysctrl) | ⬜ | [🧪](#hc32l110-sysctrl) |
+| sysctrl | ⬜ | ⬜ | ⬜ | [🧩](#hc32f420-sysctrl) | [✅](../examples/ddl/hc32l021-core/README.md#构建与板测状态)（覆盖 RC48M 4/48 MHz 与各档速率复查） | ⬜ | [🧪](#hc32l110-sysctrl) |
 | tim | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | ➖ |
 | trng | ⬜ | ⬜ | ⬜ | ➖ | ⬜ | ⬜ | ➖ |
 | uart | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | [🧪](#hc32l110-uart) |
@@ -505,18 +505,18 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 
 ### HC32L021 gpio
 
-🧪 已编写待测试。`hc32-ddl-hal`（feature `hc32l021b8ub`/`hc32l021c8pb`/`hc32l021c8ub`）实现 GPIO `ddl_v3_2` 布局（RM Rev1.20 第 7 章，对照 SDK `driver/src/gpio.c`），寄存器后端 `gpio/gpio_v3_2.rs` 只服务 PA 端口（基址 0x4002_0C00）：`PINxx_SEL.SEL`（3 位，0 = GPIO）、`DIR`（1 = 输入）、`IN`/`OUT`、`ADS`（1 = 模拟，复位值 0x0000_93FF）、`PU`（复位值 0x0000_6C00）、`OD`，写路径用只写 W1 的 `BSET`/`BCLR`（整字只写目标引脚掩码，不对 `OUT` 做读-改-写），输出构造先写初值锁存再切 `DIR`。公共 API（`Flex`/`Input`/`Output`/`OutputOpenDrain` + embedded-hal 1.0 数字 trait）与 L110/L13x/F420 共享入口 `gpio/mod.rs`。本布局的两处能力差异已在 `Drive`/`Pull` 文档与后端注释中标明：器件没有驱动能力寄存器（无 `PxDR`），`set_dr` 为空操作；没有下拉寄存器（只有 `PU`），`set_pull(Pull::Down)` 直接 panic（静默退化为浮空输入会误导硬件接线）。覆盖范围：
+✅ 已测试（覆盖范围与剩余待测项见本条目末尾板测状态）。`hc32-ddl-hal`（feature `hc32l021b8ub`/`hc32l021c8pb`/`hc32l021c8ub`）实现 GPIO `ddl_v3_2` 布局（RM Rev1.20 第 7 章，对照 SDK `driver/src/gpio.c`），寄存器后端 `gpio/gpio_v3_2.rs` 只服务 PA 端口（基址 0x4002_0C00）：`PINxx_SEL.SEL`（3 位，0 = GPIO）、`DIR`（1 = 输入）、`IN`/`OUT`、`ADS`（1 = 模拟，复位值 0x0000_93FF）、`PU`（复位值 0x0000_6C00）、`OD`，写路径用只写 W1 的 `BSET`/`BCLR`（整字只写目标引脚掩码，不对 `OUT` 做读-改-写），输出构造先写初值锁存再切 `DIR`。公共 API（`Flex`/`Input`/`Output`/`OutputOpenDrain` + embedded-hal 1.0 数字 trait）与 L110/L13x/F420 共享入口 `gpio/mod.rs`。本布局的两处能力差异已在 `Drive`/`Pull` 文档与后端注释中标明：器件没有驱动能力寄存器（无 `PxDR`），`set_dr` 为空操作；没有下拉寄存器（只有 `PU`），`set_pull(Pull::Down)` 直接 panic（静默退化为浮空输入会误导硬件接线）。覆盖范围：
 
 - 数字输入/推挽输出/开漏输出与内部上拉；PA00~PA09、PA12、PA15 复位默认为模拟端口，构造引脚时清对应 `ADS` 位；
 - 引脚单例按封装发放（`peripherals/peripherals_l021.rs`，DS Rev1.20 第 3 章引脚表）：TSSOP20（C8PB）/QFN20（C8UB）全部 16 个 PA，QFN14（B8UB）仅 PA00/PA02/PA03/PA09/PA10/PA11/PA12/PA13/PA14 共 9 个，编译期与期望位掩码 0xFFFF / 0x7E0D 比对；
 - **不发放 PB00**：它与 RESETB 复用（RM 7.1），RM 7.3.1 说明栏写明「PB00 固定为数字输入上拉状态」，RM 7.5.2 寄存器表也只有 `PBIN` 与四个中断寄存器（无 `PBDIR`/`PBOUT`/`PBADS`/`PBPU`/`PBOD`），硬件上无法作输出。上游 SVD 的 GPIOB 外设只列这几个寄存器，经核对与手册一致，属硬件真实情况而非数据缺失，因此未修改 SVD；
 - GPIOAUX（`gpioaux/ddl_v1_3`，与 GPIOA 同基址）只承载端口辅助配置：HSI2C 电平选择与红外极性（`CTRL1`，RM 7.3.8）、TCLK 选择与分频（`CTRL2`）、CTIM/ATIM3 的 ETR 与捕获输入选择（`TIMES`/`TIMCPS`）、端口输入滤波（`FLTCFG`，RM 7.3.6）；本系列没有 MCO 输出。普通数字 GPIO 不依赖，未接入。
 
-未覆盖：端口中断（HIE/LIE/RIE/FIE/STAT/ICLR）、复用功能编号 API（`PINxx_SEL` 的 AF1~AF7）、PA13/PA14 作 GPIO（需先置 `SYSCTRL1.SWD_USE_IO`，开关由 `clock::set_swd_pin_gpio` 提供）、PB00 输入、端口输入滤波（`GPIOAUX.FLTCFG`）。证据：三个料号 `cargo check --target thumbv6m-none-eabi` 无警告通过（L110/L13x/F420 回归通过，零料号/双料号诊断不变）；板级例程包 `examples/ddl/hc32l021-core/`（HC32L021C8PB）的 `blinky` 与 `blinky_rc48m48` 均通过 debug 与 release 链接（覆盖 PA12 低电平点亮的推挽输出与翻转）。独立审阅（只读 RM Rev1.20 / DS Rev1.20 / SDK Rev1.2.1 / PAC）核对位号、极性、复位值、`BSET`/`BCLR` 只写语义与「无 `PxDR`/无下拉寄存器」的判断，全部成立；第一轮提出的 3 项文档事实错误（DS 引脚表章号、PB00 描述的 RM 章号、GPIOAUX 误写 MCO）已修订，第二轮复核提出的复用表引用（改为 DS Rev1.20 表 3-2 端口复用表）与台账「模拟态写 OUT/BSET/BCLR」条目写序描述也已按实际代码改写（HAL 为 `set_level` → `set_sel(0)` → 清 `ADS` → `set_pull(None)` → `set_od(false)` → `set_dr` → 切 `DIR`，与 SDK `GPIO_Init` 的 `ADS`/`DIR` 先后相反）。板测状态：未板测（无板），待实测项为「模拟端口状态下写 `OUT`/`BSET` 锁存是否更新」（RM 表 7-1 标 W 但未说明，本系列 12/16 脚复位即模拟，影响面大于 L110/L13x，见差异台账）与「复位后端口是模拟态还是高阻输入」（RM 7.3.7 与 DS 3.2 说明栏表述不一致，见差异台账），实测后升级 ✅。
+未覆盖：端口中断（HIE/LIE/RIE/FIE/STAT/ICLR）、复用功能编号 API（`PINxx_SEL` 的 AF1~AF7）、PA13/PA14 作 GPIO（需先置 `SYSCTRL1.SWD_USE_IO`，开关由 `clock::set_swd_pin_gpio` 提供）、PB00 输入、端口输入滤波（`GPIOAUX.FLTCFG`）。证据：三个料号 `cargo check --target thumbv6m-none-eabi` 无警告通过（L110/L13x/F420 回归通过，零料号/双料号诊断不变）；板级例程包 `examples/ddl/hc32l021-core/`（HC32L021C8PB）的 `blinky` 与 `blinky_rc48m48` 均通过 debug 与 release 链接（覆盖 PA12 低电平点亮的推挽输出与翻转）。独立审阅（只读 RM Rev1.20 / DS Rev1.20 / SDK Rev1.2.1 / PAC）核对位号、极性、复位值、`BSET`/`BCLR` 只写语义与「无 `PxDR`/无下拉寄存器」的判断，全部成立；第一轮提出的 3 项文档事实错误（DS 引脚表章号、PB00 描述的 RM 章号、GPIOAUX 误写 MCO）已修订，第二轮复核提出的复用表引用（改为 DS Rev1.20 表 3-2 端口复用表）与台账「模拟态写 OUT/BSET/BCLR」条目写序描述也已按实际代码改写（HAL 为 `set_level` → `set_sel(0)` → 清 `ADS` → `set_pull(None)` → `set_od(false)` → `set_dr` → 切 `DIR`，与 SDK `GPIO_Init` 的 `ADS`/`DIR` 先后相反）。板测状态（2026-12-05，HC32L021C8PB，probe-rs + SWD 读 `PA_OUT`）：PA12 的构造（清 `ADS`）、推挽输出、翻转与低电平点亮已由 `blinky`/`blinky_rc48m48` 及全部 `lpuart1_*` 例程在板上验证（LED 以约 1 Hz 翻转，SWD 读 bit12 逐次变化）；**待实测后升级 ✅**：「模拟端口状态下写 `OUT`/`BSET` 锁存是否更新」（RM 表 7-1 标 W 但未说明，本系列 12/16 脚复位即模拟，见差异台账）与「复位后端口是模拟态还是高阻输入」（RM 7.3.7 与 DS 3.2 说明栏表述不一致，见差异台账）。
 
 ### HC32L021 sysctrl
 
-🧪 已编写待测试。`hc32-ddl-hal`（feature 同上）实现 SYSCTRL `ddl_v2_3` 可配置时钟树（公开类型与切换流程 `clock/l021.rs` + 寄存器后端 `clock/sysctrl_v2_3.rs`，RM Rev1.20 第 6 章，对照 SDK `driver/src/sysctrl.c` 与 `mcu/common/system_hc32l021.c`）。本系列时钟模型与 L110/L13x/F420 差异过大（四源 RC48M/EXTH/RCL/XTL、无 PLL、只有一级 HCLK 分频、外设时钟等于 HCLK），因此公开类型独立放在 `clock/l021.rs` 并由 `clock/mod.rs` 以 `pub use l021::*` 导出，不复用 v2_2/v3_1 的 RCH/XTH/PLL 类型。覆盖范围：
+✅ 已测试（覆盖范围与剩余待测项见本条目末尾板测状态）。`hc32-ddl-hal`（feature 同上）实现 SYSCTRL `ddl_v2_3` 可配置时钟树（公开类型与切换流程 `clock/l021.rs` + 寄存器后端 `clock/sysctrl_v2_3.rs`，RM Rev1.20 第 6 章，对照 SDK `driver/src/sysctrl.c` 与 `mcu/common/system_hc32l021.c`）。本系列时钟模型与 L110/L13x/F420 差异过大（四源 RC48M/EXTH/RCL/XTL、无 PLL、只有一级 HCLK 分频、外设时钟等于 HCLK），因此公开类型独立放在 `clock/l021.rs` 并由 `clock/mod.rs` 以 `pub use l021::*` 导出，不复用 v2_2/v3_1 的 RCH/XTH/PLL 类型。覆盖范围：
 
 - 默认路径 `init(Config::default())`：装载 RC48M 4 MHz 出厂校准字（flash 0x0010_07BC，整字写入 `RC48M_CR`，RM 6.6.5），系统时钟保持复位默认 RC48M 4 MHz、不分频（`SYSCTRL0` 复位值 0x0000_8001），HCLK = 4 MHz，与 `clocks()` 快照一致；
 - 可配置路径 `Config { sys, rc48m, exth, rcl, xtl, hclk_pre }`：RC48M 四档（4/6/32/48 MHz，各有出厂校准字地址 0x0010_07BC/B8/B4/B0）、EXTH（PA11 外部有源时钟）、RCL（高性能/低功耗 × 32.768/38.4 kHz，校准字 0x0010_07A8/AC，低功耗档或入 `0x10000`）、XTL（32.768 kHz 晶振 PA06/PA07 模拟端口，或 PA07 的 EXTL 外部输入；`XTL_CR` 的 DRIVER/AMP_SEL/STARTUP 默认取复位值与 SDK 推荐值），HCLK 分频 /1~/128（`SYSCTRL0.HCLK_PRS`），最高 HCLK 48 MHz；
@@ -531,11 +531,11 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 
 第二轮复核结论 FAIL，其意见逐条独立核实后全部成立并已修订：N1（严重）XTL 稳定等待超时对晶振/EXTL 路径不足——DS 表 5-12 `T_start` 典型 2000 ms，原 2 s 不够，改为按源给超时；N2（严重）`PERI_CLKEN0` 复位值此前依据本仓库 RM markdown 转换稿读作 7 位 `0x8080000`，回原始 PDF p.61 与 `hc32-ddl-data/svd/HC32L021.svd` 核对均为 `0x80800000`（位 31 FLASH 门控复位为使能），注释与台账结论随之反转——**教训：本仓库 RM/DS 的 markdown 转换稿在十六进制复位值上会丢位（`SYSCTRL1` 同样由 `0x0000008` 丢成 PDF 的 `0x00000008`），涉及复位值必须回原始 PDF 或 SVD 核对**；N3/N4 修正 DS 复用表与 ANALOG 列的表号引用；N5 EXTL 旁路分支原先未先清 `XTL_ALWAYS_ON` 就清 `XTL_EN`（按 RM 6.6.3 位 3 语义清零无效），已改为先解除再等 STABLE 再清 `XTL_EN`；N6 台账「模拟态写 OUT/BSET/BCLR」条目的 HAL 处理栏按实际写序改写（`set_level` → `set_sel(0)` → 清 `ADS` → `set_pull(None)` → `set_od(false)` → `set_dr` → 切 `DIR`，与 SDK `GPIO_Init` 的 `ADS`/`DIR` 先后相反）。
 
-差异台账 `docs/sdk-doc-discrepancies/hc32l021.md` 现登记 10 条（SDK 依赖复位默认开启的 FLASH 门控、XTL_ALWAYS_ON、RCL 加载间隔、SystemInit 的 RO/SysTick、markdown 转换稿丢位导致 PERI_CLKEN0 复位值误读、SDK 无条件 WAIT=1、SDK 换频未重新等 STABLE、DS 与 RM 端口复位态描述不一致、模拟态写 OUT 锁存手册未说明、XTL 起振时间由 `T_start` 决定）；其中 SystemInit 条目为「已确认（有意分歧）」、PERI_CLKEN0 复位值条目为「已确认（PDF + SVD 双源）」，其余标待验证。板测状态：未板测（无板），时钟切换实际频率、48 MHz 下 `FLASH_CR.WAIT=1` 的取指稳定性、写 `RC48M_CR` 后 STABLE 是否被硬件清零、XTL 起振（`T_start` 实测以校准 5 s 是否足够）与 EXTH/RCL/EXTL 路径待实测后升级 ✅。
+差异台账 `docs/sdk-doc-discrepancies/hc32l021.md` 现登记 10 条（SDK 依赖复位默认开启的 FLASH 门控、XTL_ALWAYS_ON、RCL 加载间隔、SystemInit 的 RO/SysTick、markdown 转换稿丢位导致 PERI_CLKEN0 复位值误读、SDK 无条件 WAIT=1、SDK 换频未重新等 STABLE、DS 与 RM 端口复位态描述不一致、模拟态写 OUT 锁存手册未说明、XTL 起振时间由 `T_start` 决定）；其中 SystemInit 条目为「已确认（有意分歧）」、PERI_CLKEN0 复位值条目为「已确认（PDF + SVD 双源）」，其余标待验证。板测状态（2026-12-05，HC32L021C8PB，probe-rs）：复位默认 4 MHz 与 RC48M 4→48 MHz 切换（含 `FLASH_CR.WAIT=1`）已由 `blinky`/`blinky_rc48m48` 板测（用户目视约 1 Hz 闪烁 + SWD 读 PA_OUT 翻转；若切换未生效而延时按 48 MHz 计会慢约 12 倍，一眼可辨）；48 MHz 下的取指稳定性亦由全部 `lpuart1_*` 例程以 48 MHz 全速跑通佐证，`hsi2c_master_clock` 的 4/6/32/48 MHz（含 16 MHz 二分档）寄存器级速率复查同样板上通过。**待实测后升级 ✅**：写 `RC48M_CR` 后 STABLE 是否被硬件清零、XTL 起振（`T_start` 实测以校准 5 s 是否足够）与 EXTH/RCL/EXTL 路径（板无晶振，需外加时钟源）。
 
 ### HC32L021 lpuart
 
-🧪 已编写待测试。`hc32-ddl-hal`（feature `hc32l021b8ub`/`hc32l021c8pb`/`hc32l021c8ub`）实现 LPUART `ddl_v4`（RM Rev1.20 第 15 章，入口 `src/lpuart.rs` + 寄存器后端 `src/lpuart/lpuart_v4.rs`）：本系列的波特率发生器在 LPUART 内部（`SCON.OVER` + `LPUART_SCNT`），不占用任何定时器，与 HC32L110 的 `lpuart/ddl_v1`（靠基本定时器 TOG）是不同 IP，故独立成模块。覆盖范围：
+✅ 已测试（LPUART1 实例四例程板测通过，LPUART0 实例的 parity/dual 与线波形待补测，见本条目末尾板测状态）。`hc32-ddl-hal`（feature `hc32l021b8ub`/`hc32l021c8pb`/`hc32l021c8ub`）实现 LPUART `ddl_v4`（RM Rev1.20 第 15 章，入口 `src/lpuart.rs` + 寄存器后端 `src/lpuart/lpuart_v4.rs`）：本系列的波特率发生器在 LPUART 内部（`SCON.OVER` + `LPUART_SCNT`），不占用任何定时器，与 HC32L110 的 `lpuart/ddl_v1`（靠基本定时器 TOG）是不同 IP，故独立成模块。覆盖范围：
 
 - 波特率：`f_SCLK / (4 × SCNT)`（RM 15.3.4），`OVER` 固定 4（RM 15.5.3 编码 0b10，与 SDK `LPUART_Init` 同），`SCNT` 取整带来的量化误差由 `baudrate()` 报告；目标波特率超出 `PCLK / 4` 或 `SCNT` 溢出 16 位时构造失败（`ConfigError::InvalidBaudrate`）；
 - 帧格式：无校验为 Mode1（`SCON.SM = 0b01`，起始位 + 8 位数据 + 停止位，RM 15.3.3.3）；硬件偶/奇校验为 Mode3（`SM = 0b11`，第 9 位由 `SCON.B8CONT` 计算，RM 表 15-2）；停止位 1 / 1.5 / 2 位（`SCON.STOPBIT`，RM 15.5.3）；
@@ -546,15 +546,15 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 
 未覆盖：传输时钟 SCLK 只用 PCLK（`SCON.SCLKSEL = 0b00`），XTL/RCL 时钟源与 XTL 下的 9600/4800 波特率调制方式（`BSEL`/`MODU`）未实现；单线半双工（`SCON.HDSEL`）、硬件流控（`RTSEN`/`CTSEN`）、多机通讯地址识别（`ADRDET`/`SADDR`/`SADEN`）未实现；中断驱动的状态机与回调通道未实现（只有绑定骨架与中断开关，宏不向用户交付字节）；不做 DMA。
 
-证据：三个料号 `cargo check --target thumbv6m-none-eabi` 无警告通过（L110/L13x/F420 回归同样零警告，零料号/双料号诊断不变）；板级例程包 `examples/ddl/hc32l021-core/`（HC32L021C8PB）新增 `lpuart0_echo`（115200 与 9600 两档轮询回环并逐字节断言、复位默认 4 MHz 下的最低可用波特率边界 15/16 baud）、`lpuart0_stopbits`（1 / 1.5 / 2 位停止位）、`lpuart0_interrupt`（`bind_lpuart_v4_interrupt!` 绑定、`on_rx_interrupt` 与 `on_tx_interrupt` 清除位互不干扰的寄存器级断言、中断收发计数核对）、`lpuart0_frame_error`（把 TXD 脚改配成开漏输出拉低产生 break，断言 `ISR.FE` 置位、阻塞读返回 `Err(Frame)`、`ICR` 清除后 `FE` 归零，并记录帧错误后 `SBUF` 的实际字节）、`lpuart0_parity`（Mode3 偶/奇组合矩阵，断言 `ISR.PE` 与 `Err(Parity)`）、`lpuart_dual`（LPUART0 115200 与 LPUART1 9600 并行、门控位与 `SCNT` 独立、交替收发互不串扰），连同既有 `blinky`/`blinky_rc48m48` 共 8 个 ELF 均通过 `cargo build --bins` 与 `cargo build --locked --release --bins` 目标链接（release text 2976~4124 字节，无警告），仓库根 `cargo fmt --all -- --check` 通过。
+证据：三个料号 `cargo check --target thumbv6m-none-eabi` 无警告通过（L110/L13x/F420 回归同样零警告，零料号/双料号诊断不变）；板级例程包 `examples/ddl/hc32l021-core/`（HC32L021C8PB）现有 `lpuart1_echo`（48 MHz 下 115200/9600 两档轮询回环并逐字节断言、48 MHz 下的最低可用波特率边界 183/184 baud）、`lpuart1_stopbits`（1 / 1.5 / 2 位停止位）、`lpuart1_interrupt`（`bind_lpuart_v4_interrupt!` 绑定、`on_rx_interrupt` 与 `on_tx_interrupt` 清除位互不干扰的寄存器级断言、中断收发计数核对）、`lpuart1_frame_error`（芯片把 TXD 脚改配成开漏输出拉低、主机回敬模拟 break，断言 `ISR.FE` 置位、阻塞读返回 `Err(Frame)`、`ICR` 清除后 `FE` 归零，`FRAME_BYTE` 记录帧错误后 `SBUF` 的实际字节）、`lpuart0_parity`（Mode3 偶/奇组合矩阵，断言 `ISR.PE` 与 `Err(Parity)`）、`lpuart_dual`（LPUART0 115200 与 LPUART1 9600 并行、门控位与 `SCNT` 独立、交替收发互不串扰）。`lpuart1_*` 系列的回环对端是主机侧代理（板包 `uart_proxy.py`，经调试器 CDC 串口），LPUART1 实例的四个例程连同 `blinky`/`blinky_rc48m48`/`hsi2c_*` 共 13 个 ELF 均通过 `cargo build --bins` 与 `cargo build --locked --release --bins` 目标链接，仓库根 `cargo fmt --all -- --check` 通过。
 
 审阅经过：驱动本身已通过两轮独立审阅（审阅 agent 只读 RM Rev1.20 / DS Rev1.20 / SDK Rev1.2.1 / PAC 与待审代码）。例程按 AGENTS.md 第 4 条只以上述手册、SDK 例程（`example/lpuart`）与定稿驱动代码为依据编写，不参考 STM32/Embassy 实现；例程与驱动之间发现的接口问题（宏生成的模块名与 `#[interrupt] fn <向量名>` 必然同名，见交付报告）按第 3 条流程报告，未改动驱动。
 
-板测状态：**未板测**（无板），待实测项为实际波特率与停止位线波形（示波器/逻辑分析仪）、帧错误后 `SBUF` 的实际字节与 `ISR.FE` 的置位时机（RM 15.3.5 未声明帧错误时接收的数据是否有效）、中断收发的 `RC`/`TC`/`FE`/`PE` 清除独立性实测；实测后升级 ✅。
+板测状态（2026-12-05，HC32L021C8PB，CherryUSB CMSIS-DAP + probe-rs，经调试器 CDC 代理回环，判定方式见板包 README）：**LPUART1 实例四例程 ✅**——`lpuart1_echo`（48 MHz 下 115384/9600 两档各 27 字节逐字节比对通过，含 48 MHz 边界 183 溢出/184 可配且 `baudrate()`=184）、`lpuart1_stopbits`（三档停止位回环各 16 字节全对，连发 0x00 共 12288 字节被代理丢弃）、`lpuart1_interrupt`（0x5A/0xA5 标志独立性 + 22 字节中断收发计数/异或 + `TC` 中断全对）、`lpuart1_frame_error`（连续 3 次通过：FE 置位→`Err(Frame)`→ICR 清除→`SBUF` 稳定→恢复后链路可用，`FRAME_BYTE` 实测 0x00 即 break 帧数据位全 0）。**待实测后升级 ✅**：停止位/波特率的实际线波形（示波器）、`lpuart0_parity`（Mode3 校验矩阵）与 `lpuart_dual`（双实例并行）——需补 PA10↔PA11 回环线或双 UART 交叉线；`RC`/`TC`/`FE`/`PE` 的清除独立性已由 `lpuart1_interrupt` 的寄存器级断言在板上覆盖。
 
 ### HC32L021 hsi2c
 
-🧪 已编写待测试。`hc32-ddl-hal`（feature 同上）实现 HSI2C `ddl_v1`（RM Rev1.20 第 17 章，入口 `src/hsi2c.rs` + 寄存器后端 `src/hsi2c/hsi2c_v1.rs`）：**只实现主机侧**的阻塞轮询传输，并实现 `embedded-hal` 1.0 的 `I2c`（7 位与 10 位地址，`write`/`read`/`write_read`/`transaction`）。覆盖范围：
+🧪 已编写待测试（`hsi2c_master_clock` 已板测，总线传输待从机实测）。`hc32-ddl-hal`（feature 同上）实现 HSI2C `ddl_v1`（RM Rev1.20 第 17 章，入口 `src/hsi2c.rs` + 寄存器后端 `src/hsi2c/hsi2c_v1.rs`）：**只实现主机侧**的阻塞轮询传输，并实现 `embedded-hal` 1.0 的 `I2c`（7 位与 10 位地址，`write`/`read`/`write_read`/`transaction`）。覆盖范围：
 
 - 传输序列：使能主机（`MCR.MEN = 1`）→ 等 `MSR.BBF = 0`（总线空闲）→ 清主机标志（`MSCR` 写 1 清除）→ `MTDR.CMD = 0b100` 生成（重复）START 并发送地址字节 → 逐字节写数据（`CMD = 0b000`）/ 下发接收命令（`CMD = 0b001`，`DATA = 字节数 - 1`）后从 `MRDR` 取数 → 末尾 `MTDR.CMD = 0b010` 发 STOP 并等 `MSR.SDF` → 按 RM 17.3.3.1「所有发送完成后应关闭 I2C 主机使能」清 `MCR.MEN`（RM 17.3.3.2：主机被禁用时发送缓冲区被持续清空，缓冲区空后 I2C 自动生成 STOP 条件——**关闭主机后总线上是否多出一个 STOP 待上板用逻辑分析仪核对**）；
 - 方向切换：相邻操作方向不同时，同一条 `CMD = 0b100` 命令即产生重复 START（RM 17.5.11 的命令语义就是「生成（重复）START」），与 `embedded-hal` 的 `transaction` 契约一致；
@@ -571,4 +571,4 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 
 审阅经过：驱动本身已通过两轮独立审阅（审阅 agent 只读 RM Rev1.20 / DS Rev1.20 / SDK Rev1.2.1 / PAC 与待审代码）。例程按 AGENTS.md 第 4 条只以上述手册、SDK 例程（`example/hsi2c`）与定稿驱动代码为依据编写，不参考 STM32/Embassy 实现。
 
-板测状态：**未板测**（无板，且板上无 I2C 从机），待实测项为：重复 START 与 STOP 的实际线波形、**主机使能关闭（`MCR.MEN = 0`）后总线上是否多出一个 STOP（优先级最高）**、10 位地址的两段序列、SCL/SDA 的 VOL/VOH 与 3.3 V / 1.8 V 下的电平识别窗口（`HSI2C_LSEL` 与 DS 表 5-22 注 2 的冲突项）、各时钟档位下的实际 SCL 频率；实测后升级 ✅。
+板测状态（2026-12-05，HC32L021C8PB，probe-rs）：`hsi2c_master_clock` ✅——板上 3 s 内 LED 熄灭（断言全过），RC48M 4/6/32/48 MHz（含 32 MHz 二分 16 MHz）各档下 I2C 时序推导与 LPUART 波特率的寄存器级复查全部通过，佐证 MCCR 时序推导在全部时钟档位下成立。**其余待实测后升级 ✅**（需 I2C 上拉 + 0x50/0x2AA 从机或临时短接 SDA-GND）：重复 START 与 STOP 的实际线波形、**主机使能关闭（`MCR.MEN = 0`）后总线上是否多出一个 STOP（优先级最高）**、10 位地址的两段序列、SCL/SDA 的 VOL/VOH 与 3.3 V / 1.8 V 下的电平识别窗口（`HSI2C_LSEL` 与 DS 表 5-22 注 2 的冲突项）、总线上的实际 SCL 频率。
