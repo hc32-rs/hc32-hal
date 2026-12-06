@@ -1,9 +1,12 @@
-//! HSI2C 主机驱动（HC32L021，`hsi2c/ddl_v1`）。
+//! HSI2C 驱动（HC32L021，`hsi2c/ddl_v1`）：主机在本模块，从机在
+//! [`slave`]。
 //!
-//! HSI2C 是高速集成电路总线（I2C）主机模块，基地址 0x4000_BC00
-//! （RM 17.5.1）。本驱动只实现**主机**侧的阻塞轮询传输，并实现
-//! `embedded-hal` 1.0 的 [`embedded_hal::i2c::I2c`]（7 位与 10 位地址、
-//! `write`/`read`/`write_read`/`transaction`）。
+//! HSI2C 是高速集成电路总线（I2C）模块，基地址 0x4000_BC00
+//! （RM 17.5.1）。主机侧实现**阻塞轮询传输**，并实现 `embedded-hal` 1.0
+//! 的 [`embedded_hal::i2c::I2c`]（7 位与 10 位地址、`write`/`read`/
+//! `write_read`/`transaction`）。同一实例同一时刻只能由主机或从机之一
+//! 持有：[`Hsi2c::new`] 关闭从机模式，[`slave::Hsi2cSlave::new`] 关闭
+//! 主机模式。
 //!
 //! # 传输序列
 //!
@@ -65,18 +68,21 @@
 //! SCL/SDA 按 DS Rev1.20 表 3-2 的端口复用表选取可用引脚（`PINxx_SEL`
 //! 的 AF 编号），并配为**开漏输出**：I2C 是线与总线，推挽输出会破坏
 //! 线与语义（RM 17.3.2、SDK `GPIO_MD_OUTPUT_OD`）。上拉电阻外接，
-//! 驱动默认不使能内部上拉。
+//! 驱动默认不使能内部上拉。[`SclPin`]/[`SdaPin`] 与引脚复用表由主机、
+//! 从机共用。
 //!
 //! # 不覆盖的范围
 //!
-//! - 从机模式（`SCR0`/`SSR`/`SIER`/`SSCR`/`SCR1`/`SCR2`/`STAR`/`STDR`/
-//!   `SRDR`/`SADDR`/`SASR`）完全未实现；
-//! - 中断驱动的状态机（`MIER` 与向量绑定）未实现，本驱动为纯阻塞；
+//! - 中断驱动的主机状态机（`MIER` 与向量绑定）未实现，主机驱动为纯阻塞；
+//! - 主机与从机同时运行（多主机）未实现；
 //! - 高速模式（`MCCR1` 时序）未实现；
 //! - 数据匹配（`MDMR`/`MCFGR1.MATCFG`）未实现；
 //! - 总线空闲超时（`MCFGR2.BUSIDLE`）未启用。
+//!
+//! 从机侧未覆盖的范围见 [`slave`] 模块文档。
 
 mod hsi2c_v1;
+pub mod slave;
 
 use core::time::Duration;
 
@@ -224,6 +230,24 @@ pub trait SdaPin: crate::gpio::Pin {
     fn af(&self) -> u8;
 }
 
+/// 打开 HSI2C 门控并把 SCL/SDA 切到开漏复用（主机与从机共用）。
+fn init_bus(scl: &impl SclPin, sda: &impl SdaPin, pull: Pull) {
+    // 门控：PERI_CLKEN0.HSI2C（RM 6.6.9），幂等。
+    clock::enable_peripheral(PeripheralGate::Hsi2c, true);
+    // 引脚复用：SCL/SDA 均为开漏输出（RM 17.3.2）。
+    gpio::set_pin_af_open_drain(scl.pin_id(), scl.af(), pull);
+    gpio::set_pin_af_open_drain(sda.pin_id(), sda.af(), pull);
+}
+
+/// 写 HSI2C 通信电平选择位（`GPIO_CTRL1.HSI2C_LSEL`，RM 7.3.8）。
+///
+/// 该位位于 GPIOAUX（`gpioaux/ddl_v1_3`）的 `CTRL1`，与 GPIOA 同基址、
+/// 共用 `PERI_CLKEN0.GPIO` 门控；仅在 GPIOAUX 后端已适配时提供。
+#[cfg(all(gpioaux_ddl_v1_3, peri_gpioaux))]
+fn set_hsi2c_lsel(enable: bool) {
+    pac::GPIOAUX.ctrl1().modify(|w| w.set_hsi2c_lsel(enable));
+}
+
 // ---------------------------------------------------------------------------
 // 实例
 // ---------------------------------------------------------------------------
@@ -265,7 +289,8 @@ impl<'d> Hsi2c<'d> {
     /// 接管实例并配置为 I2C 主机（含引脚复用与时序参数）。
     ///
     /// 步骤（RM 17.4.1）：使能 `PERI_CLKEN0.HSI2C` → 配置 SCL/SDA 为
-    /// 开漏复用 → 软件复位主机 → 下发时序寄存器。
+    /// 开漏复用 → 关闭从机模式（含从机中断）→ 软件复位主机 → 下发时序
+    /// 寄存器。
     ///
     /// 主机使能（`MCR.MEN`）在**每次事务开始时**才置位、结束时按
     /// RM 17.3.3.1 清除，因此构造完成时主机仍处于禁用状态（此时才允许
@@ -290,13 +315,15 @@ impl<'d> Hsi2c<'d> {
             return Err(ConfigError::InvalidPinLow);
         }
 
-        let regs = pac::HSI2C;
-        // 门控：PERI_CLKEN0.HSI2C（RM 6.6.9），幂等。
-        clock::enable_peripheral(PeripheralGate::Hsi2c, true);
-        // 引脚复用：SCL/SDA 均为开漏输出（RM 17.3.2）。
-        gpio::set_pin_af_open_drain(scl.pin_id(), scl.af(), config.pull);
-        gpio::set_pin_af_open_drain(sda.pin_id(), sda.af(), config.pull);
+        init_bus(&*scl, &*sda, config.pull);
 
+        let regs = pac::HSI2C;
+        // 从机禁用：与 SDK `HSI2C_MasterInit` 的「Master enable, slave
+        // disable」一致，避免先前经 `steal()` 启用的从机逻辑在主机传输
+        // 期间应答地址；同时关闭全部从机中断，防止遗留标志继续触发
+        // HSI2C 中断（`SCR0.RST`/关 `SEN` 是否清除 `SIER`，手册未说明）。
+        hsi2c_v1::disable_slave(&regs);
+        hsi2c_v1::reset_slave_interrupts(&regs);
         // 复位主机：复位会清掉除 MCR 外的全部主机寄存器（RM 17.5.2），
         // 因此复位后再下发时序。主机此时为禁用状态（`MCR.MEN = 0`），
         // 配置寄存器可写。
@@ -333,10 +360,11 @@ impl<'d> Hsi2c<'d> {
     ///
     /// 该位位于 GPIOAUX（`gpioaux/ddl_v1_3`）的 `CTRL1`，与 GPIOA 同
     /// 基址、共用 `PERI_CLKEN0.GPIO` 门控；本函数仅在 GPIOAUX 后端已
-    /// 适配时提供。
+    /// 适配时提供。从机侧的同一开关是
+    /// [`slave::Hsi2cSlave::set_low_voltage_level`]。
     #[cfg(all(gpioaux_ddl_v1_3, peri_gpioaux))]
     pub fn set_low_voltage_level(&mut self, enable: bool) {
-        pac::GPIOAUX.ctrl1().modify(|w| w.set_hsi2c_lsel(enable));
+        set_hsi2c_lsel(enable);
     }
 
     /// 单次等待的超时预算。

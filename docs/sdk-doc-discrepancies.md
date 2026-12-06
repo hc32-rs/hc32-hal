@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | HC32L110 | [hc32l110.md](sdk-doc-discrepancies/hc32l110.md) | 36 |
 | HC32L13x | [hc32l13x.md](sdk-doc-discrepancies/hc32l13x.md) | 9 |
-| HC32L021 | [hc32l021.md](sdk-doc-discrepancies/hc32l021.md) | 20 |
+| HC32L021 | [hc32l021.md](sdk-doc-discrepancies/hc32l021.md) | 26 |
 | HC32F420 | [hc32f420.md](sdk-doc-discrepancies/hc32f420.md) | 4 |
 
 ## HC32L110
@@ -99,3 +99,9 @@
 - GPIO · RM 7.3.8 与 DS 表 5-22 注 2 对 HSI2C_LSEL 作用范围的表述冲突
 - HSI2C · RM 17.5.6 的 MCFGR1 位表漏列 TIMECFG/RDMO/MATCFG 三个字段
 - HSI2C · SDK 用 MSR 整字写 MSCR 清标志，依赖两寄存器保留位同号的未定义行为
+- HSI2C · RM 17.5.20 的 STAR 可写时机与 SDK 接收溢出时的 NACK 写入不一致
+- HSI2C · 手册未完整说明从机地址匹配的标志置位时机（广播地址与 10 位地址的 AVF）
+- HSI2C · 主机读结束时「已发送字节数」的口径依赖 TDF 的置位时机，手册未说明双缓冲的影响
+- HSI2C · SDK 从机时序参数注释的单位与寄存器定义不符
+- HSI2C · SDK 用 SSR 整字写 SSCR 清从机标志，依赖保留位同号的未定义行为
+- HSI2C · SCR0.RST 是否释放进行中的时钟延展，手册未说明

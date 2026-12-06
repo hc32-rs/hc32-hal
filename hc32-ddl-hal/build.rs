@@ -92,7 +92,7 @@ const GPIO_DRIVER_BACKENDS: &[(&[&str], (&str, &str), &[(&str, &str)])] = &[
 ///   GPIO、门控与频率经 SYSCTRL；
 /// - LPUART（lpuart/ddl_v4）：波特率发生器在 LPUART 内部（SCNT/BSEL/
 ///   MODU），不占用定时器；引脚复用经 GPIO、门控经 SYSCTRL；
-/// - HSI2C（hsi2c/ddl_v1）：仅主机；引脚复用经 GPIO、门控经 SYSCTRL；
+/// - HSI2C（hsi2c/ddl_v1）：主机与从机；引脚复用经 GPIO、门控经 SYSCTRL；
 ///   通信电平选择经 GPIOAUX（与 GPIOA 共用门控）；
 /// - CRC（两个布局）/AES/WDT/CLK_TRIM：仅 SYSCTRL 门控；
 /// - FLASH ddl_v3：擦写时序/保护寄存器均为本外设自有，门控经 SYSCTRL。
@@ -133,7 +133,7 @@ const DRIVER_BACKENDS: &[((&str, &str), &[&str])] = &[
     // lpuart/ddl_v1 不同 IP）；门控经 SYSCTRL（PERI_CLKEN0.LPUART0/1），
     // 引脚复用经 GPIOA（gpio_ddl_v3_2）。
     (("lpuart", "ddl_v4"), &["gpio_ddl_v3_2", "sysctrl_ddl_v2_3"]),
-    // HC32L021 的 HSI2C（hsi2c/ddl_v1）：仅主机；门控经 SYSCTRL
+    // HC32L021 的 HSI2C（hsi2c/ddl_v1）：主机与从机；门控经 SYSCTRL
     // （PERI_CLKEN0.HSI2C），引脚复用经 GPIOA。
     (("hsi2c", "ddl_v1"), &["gpio_ddl_v3_2", "sysctrl_ddl_v2_3"]),
     // GPIOAUX（gpioaux/ddl_v1_3）：端口辅助寄存器。HSI2C 通信电平选择

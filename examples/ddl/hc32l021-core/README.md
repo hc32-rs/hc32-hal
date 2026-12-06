@@ -55,6 +55,7 @@ LED 接在 PA12（TSSOP20 第 20 脚），**低电平点亮**（阳极接 VCC，
 | hsi2c_master_errors | 同上（不接从机）；按提示把 SDA（PA10，第 15 脚）短接到 GND | LED 常亮→熄灭；NACK、引脚低超时、软件超时三条错误路径与错误恢复均核对通过 |
 | hsi2c_master_clock | **无需外部接线** | LED 常亮→熄灭；RC48M 4/6/32/48 MHz（含 32 MHz 二分得 16 MHz）各档下复查 I2C 速率与 UART 波特率 |
 | hsi2c_lsel | PA02（第 3 脚，SDA）、PA11（第 16 脚，SCL），两者各经 4.7 kΩ 上拉接 VCC；接 7 位地址 0x50 的从机 | LED **亮 = `HSI2C_LSEL` = 0**、**灭 = `HSI2C_LSEL` = 1**，两种设置交替各做一次写事务，用示波器看电平识别窗口 |
+| hsi2c_slave_self_loop | PA10（第 15 脚，SDA）、PA11（第 16 脚，SCL），两者各经 4.7 kΩ 上拉接 VCC；**无需外部从机、无需回环线**——单实例自环：`main` 里跑阻塞主机，`HSI2C` 中断里经 `Mutex<RefCell<Option<Hsi2cSlave>>>` 推进从机应答（同一实例主/从寄存器组独立，RM 17.3.4；构造顺序必须主机在前、从机在后，见例程文档注释） | LED 常亮→熄灭；主机 `write` 20 字节由中断收齐并比对、`read` 8 字节由中断从寄存器表发送并比对、`write_read` 覆盖重复 START 段边界（从机 `Finished(Restart)` 后同一中断接住新地址段），全程从机错误计数（BEF/FEF/ANV/超时）为 0 |
 
 两个时钟例程的差别：
 
@@ -146,13 +147,13 @@ PCLK 提高后 LPUART 的量化误差迅速变小（48 MHz 下 115200 的实际�
 - SYSCTRL `ddl_v2_3` 时钟树（`clock/`）；
 - GPIO `ddl_v3_2`（仅 PA 端口）；
 - LPUART `ddl_v4`（LPUART0/LPUART1，波特率发生器在 LPUART 内部，不占定时器）；
-- HSI2C `ddl_v1`（仅主机）。
+- HSI2C `ddl_v1`（主机与从机；从机例程 `hsi2c_slave_self_loop`）；
 
 SPI/ATIM3/CTIM/IWDT/ADC/VC/RTC/TRNG 等外设的驱动后端仍未适配。手册与 SDK 的差异见 [HC32L021 差异台账](../../../docs/sdk-doc-discrepancies/hc32l021.md)。
 
 ## 构建与板测状态
 
-全部例程（13 个：时钟 2 + LPUART 6 + HSI2C 5，删去了已被 `lpuart1_*` 取代且未板测的 `lpuart0_echo`/`lpuart0_stopbits`/`lpuart0_interrupt`/`lpuart0_frame_error`）均通过目标芯片的 debug 与 release 链接（`cargo build --bins`、`cargo build --locked --release --bins`），无警告；仓库根与本包目录的 `cargo fmt --all -- --check` 均通过。
+全部例程（14 个：时钟 2 + LPUART 6 + HSI2C 6，删去了已被 `lpuart1_*` 取代且未板测的 `lpuart0_echo`/`lpuart0_stopbits`/`lpuart0_interrupt`/`lpuart0_frame_error`）均通过目标芯片的 debug 与 release 链接（`cargo build --bins`、`cargo build --locked --release --bins`），无警告；仓库根与本包目录的 `cargo fmt --all -- --check` 均通过。
 
 板测状态（2026-12-05，CherryUSB CMSIS-DAP + probe-rs 自定义目标定义，判定方式见「指示灯约定」与烧录小节）：
 
@@ -167,6 +168,7 @@ SPI/ATIM3/CTIM/IWDT/ADC/VC/RTC/TRNG 等外设的驱动后端仍未适配。手�
 | lpuart1_frame_error | ✅（连续 3 次） | FE 置位 → `Err(Frame)` → ICR 清除 → `SBUF` 两次读取一致 → 恢复后链路可用全链通过；`FRAME_BYTE` = 0x00（break 帧数据位全 0，SWD 实测）；host 用「9600 baud 两个 0x00」模拟 break |
 | lpuart0_parity / lpuart_dual | 未测 | 需 PA10↔PA11 回环线或双 UART 交叉线，本次接线只有调试器串口（PA01/PA02） |
 | hsi2c_master_rw / _10bit / _errors / hsi2c_lsel | 未测 | 需 I2C 上拉 + 0x50/0x2AA 从机或临时短接 SDA-GND，本次未接 |
+| hsi2c_slave_self_loop | 未测 | 只需 I2C 上拉（无需从机），烧录即可观察（LED 熄灭 = 通过）；自环时序与从机中断往返待上板确认 |
 
 经板测佐证的关键结论：
 

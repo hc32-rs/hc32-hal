@@ -21,9 +21,9 @@
 //! 三个封装都引出 PA12。
 //!
 //! 当前 HC32L021 适配了 GPIO（`gpio/ddl_v3_2`，仅 PA 端口）、SYSCTRL
-//! 可配置时钟树（`sysctrl/ddl_v2_3`）、LPUART0/1（`lpuart/ddl_v4`）与
-//! HSI2C（`hsi2c/ddl_v1`，仅主机）；SPI/ATIM3/CTIM 等实例的驱动后端未
-//! 适配，`Peripherals` 暂无对应字段，驱动逐个接入后按实例 cfg 增加。
+//! 可配置时钟树（`sysctrl_ddl_v2_3`）、LPUART0/1（`lpuart/ddl_v4`）与
+//! HSI2C（`hsi2c/ddl_v1`，主机与从机）；SPI/ATIM3/CTIM 等实例的驱动后端
+//! 未适配，`Peripherals` 暂无对应字段，驱动逐个接入后按实例 cfg 增加。
 //!
 //! 专用脚使用条件（DS Rev1.20 第 3 章引脚表、RM 6.6.3/7.5.2）：
 //!
@@ -118,7 +118,7 @@ macro_rules! l021_peripherals {
                 peri_lpuart1
             ))]
             pub LPUART1: Peri<'static, crate::lpuart::Lpuart1>,
-            /// HSI2C（高速集成电路总线，`hsi2c/ddl_v1`，仅主机）。
+            /// HSI2C（高速集成电路总线，`hsi2c/ddl_v1`，主机与从机）。
             #[cfg(all(
                 hsi2c_ddl_v1,
                 gpio_ddl_v3_2,

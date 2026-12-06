@@ -202,7 +202,8 @@ pub mod wdt;
     peri_lpuart1
 ))]
 pub mod lpuart;
-// HC32L021 的 HSI2C（hsi2c/ddl_v1）：仅主机；门控经 SYSCTRL
+// HC32L021 的 HSI2C（hsi2c/ddl_v1）：主机（阻塞轮询 + embedded-hal
+// `I2c`）与从机（`hsi2c::slave`，单步/阻塞/中断开关）；门控经 SYSCTRL
 // （PERI_CLKEN0.HSI2C），引脚复用经 GPIOA。
 #[cfg(all(
     feature = "hc32l021",
