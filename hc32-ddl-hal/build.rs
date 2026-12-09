@@ -94,6 +94,9 @@ const GPIO_DRIVER_BACKENDS: &[(&[&str], (&str, &str), &[(&str, &str)])] = &[
 ///   MODU），不占用定时器；引脚复用经 GPIO、门控经 SYSCTRL；
 /// - HSI2C（hsi2c/ddl_v1）：主机与从机；引脚复用经 GPIO、门控经 SYSCTRL；
 ///   通信电平选择经 GPIOAUX（与 GPIOA 共用门控）；
+/// - ADC（adc/ddl_v2，HC32L021）：SQR 扫描转换，不依赖 BGR（本系列没有
+///   BGR 外设）；门控与频率快照经 SYSCTRL（PERI_CLKEN0.ADC），引脚映射
+///   trait 经 GPIOA（gpio_ddl_v3_2）；
 /// - CRC（两个布局）/AES/WDT/CLK_TRIM：仅 SYSCTRL 门控；
 /// - FLASH ddl_v3：擦写时序/保护寄存器均为本外设自有，门控经 SYSCTRL。
 /// - ADC/VC/BGR（L110 模拟前端）：组合依赖含 BGR 的相互要求与 GPIO
@@ -136,6 +139,10 @@ const DRIVER_BACKENDS: &[((&str, &str), &[&str])] = &[
     // HC32L021 的 HSI2C（hsi2c/ddl_v1）：主机与从机；门控经 SYSCTRL
     // （PERI_CLKEN0.HSI2C），引脚复用经 GPIOA。
     (("hsi2c", "ddl_v1"), &["gpio_ddl_v3_2", "sysctrl_ddl_v2_3"]),
+    // HC32L021 的 ADC（adc/ddl_v2）：SQR 扫描转换，不依赖 BGR（本系列
+    // 没有 BGR 外设）；门控与频率快照经 SYSCTRL（PERI_CLKEN0.ADC），
+    // 引脚映射 trait 经 GPIOA（gpio_ddl_v3_2）。
+    (("adc", "ddl_v2"), &["gpio_ddl_v3_2", "sysctrl_ddl_v2_3"]),
     // GPIOAUX（gpioaux/ddl_v1_3）：端口辅助寄存器。HSI2C 通信电平选择
     // （GPIO_CTRL1.HSI2C_LSEL，RM 7.3.8）经此寄存器；GPIOAUX 与 GPIOA
     // 同基址、共用 PERI_CLKEN0.GPIO 门控，故组合依赖为 SYSCTRL。

@@ -63,7 +63,7 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 
 | 外设 | HC32F072 | HC32F17x | HC32F19x | HC32F420 | HC32L021 | HC32L07x | HC32L110 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| adc | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | [🧪](#hc32l110-adc) |
+| adc | ⬜ | ⬜ | ⬜ | ⬜ | [🧪](#hc32l021-adc) | ⬜ | [🧪](#hc32l110-adc) |
 | adt | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | [🧪](#hc32l110-adt) |
 | aes | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | ➖ |
 | atim | ➖ | ➖ | ➖ | ⬜ | ⬜ | ➖ | ➖ |
@@ -469,7 +469,7 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 
 ### HC32L110 adc
 
-🧪 已编写待测试。`hc32-ddl-hal` 的 `adc.rs` 实现 ADC `ddl_v4`（RM 21 章，12 位 SAR，基址 0x4000_2400，对照 SDK `adc.c`）：单次转换（`read` 阻塞轮询 START 自清）、扫描/累加转换（`start_scan`，ADCCNT=count-1、AIN0~AIN7 位图——CR2 无 CH8EN、编码 11 Reserved 不开放，均按 RM 位表）、结果比较（`set_window`/`set_compare`，HT/LT 在 PAC 被误标只读，经寄存器指针旁路写入，差异台账已登记）、外部触发 TRIGS0/TRIGS1（32 源）、四标志共用 CR0.IE（NVIC #24）。访问副作用处理：RACC_CLR 读出恒 0（写 0 清累加器），全部 CR1 读-改-写强制该位写 1；ICLR 四位写 0 清除，统一"目标位写 0、其余写 1"（`start_scan` 只清 CONT_INTF）。构造要求持有 `Bgr` 并断言已使能（RM 24.1 注 3，含外部参考/AVCC 档）。温度换算 `temperature_millicelsius`（RM 21.9 定点公式，校准值地址 0x0010_0C34/0x0010_0C36）。HC32L110C6PA 的 `adc_read` 已链接（BGR 使能 + 30us 保守等待、P02 模拟端口作 AIN8、单次转换结果经 LED 短闪次数指示），`adc_temp` 已链接（BGR_EN+TS_EN、内部 2.5V 参考 + BUFEN=1 温度通道、flash 校准值换算，合理性 LED 指示；内部 2.5V 参考需 VCC ≥ 2.8V，RM 21.3）。扫描/累加/比较/外部触发路径待后续例程。待板测后升级 ✅。
+🧪 已编写待测试。`hc32-ddl-hal` 的 `adc/adc_v4.rs` 实现 ADC `ddl_v4`（RM 21 章，12 位 SAR，基址 0x4000_2400，对照 SDK `adc.c`；模块入口为 `adc/mod.rs`——接入 HC32L021 的 ADC `ddl_v2` 时从原单文件 `adc.rs` 拆出，L110 代码原样迁入，公开路径 `hc32_ddl_hal::adc` 不变）：单次转换（`read` 阻塞轮询 START 自清）、扫描/累加转换（`start_scan`，ADCCNT=count-1、AIN0~AIN7 位图——CR2 无 CH8EN、编码 11 Reserved 不开放，均按 RM 位表）、结果比较（`set_window`/`set_compare`，HT/LT 在 PAC 被误标只读，经寄存器指针旁路写入，差异台账已登记）、外部触发 TRIGS0/TRIGS1（32 源）、四标志共用 CR0.IE（NVIC #24）。访问副作用处理：RACC_CLR 读出恒 0（写 0 清累加器），全部 CR1 读-改-写强制该位写 1；ICLR 四位写 0 清除，统一"目标位写 0、其余写 1"（`start_scan` 只清 CONT_INTF）。构造要求持有 `Bgr` 并断言已使能（RM 24.1 注 3，含外部参考/AVCC 档）。温度换算 `temperature_millicelsius`（RM 21.9 定点公式，校准值地址 0x0010_0C34/0x0010_0C36）。HC32L110C6PA 的 `adc_read` 已链接（BGR 使能 + 30us 保守等待、P02 模拟端口作 AIN8、单次转换结果经 LED 短闪次数指示），`adc_temp` 已链接（BGR_EN+TS_EN、内部 2.5V 参考 + BUFEN=1 温度通道、flash 校准值换算，合理性 LED 指示；内部 2.5V 参考需 VCC ≥ 2.8V，RM 21.3）。扫描/累加/比较/外部触发路径待后续例程。待板测后升级 ✅。
 
 ### HC32L110 vc
 
@@ -573,3 +573,21 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 审阅经过：驱动本身已通过两轮独立审阅（审阅 agent 只读 RM Rev1.20 / DS Rev1.20 / SDK Rev1.2.1 / PAC 与待审代码）。从机驱动及配套的主机侧共用改动（`init_bus`/`set_hsi2c_lsel` 共用函数、`Hsi2c::new` 关从机一步）另经一轮独立审阅（审阅 agent 只读 RM Rev1.20/DS Rev1.20/SDK Rev1.2.1、差异台账与待审代码），8 项意见全部修订并复核通过：意见 1~4、6~8 为文档注释修正与 PAC 位号确认（PAC 位号与 RM PDF 位表、SDK 设备头 `hc32l021.h` 逐一一致，setter 按字段宽度静默截断的前提成立），意见 5 为硬件行为相关——`Drop` 与主机构造在关从机时先写 `SIER = 0`，封死「遗留状态标志 × 已使能中断」继续触发 HSI2C 中断（IRQ18）的窗口，差异台账「SCR0.RST 是否释放进行中的时钟延展」条目已同步。例程按 AGENTS.md 第 4 条只以上述手册、SDK 例程（`example/hsi2c`）与定稿驱动代码为依据编写，不参考 STM32/Embassy 实现；`hsi2c_slave_self_loop` 同样由审阅 agent 按该条编写。
 
 板测状态（2026-12-05，HC32L021C8PB，probe-rs）：`hsi2c_master_clock` ✅——板上 3 s 内 LED 熄灭（断言全过），RC48M 4/6/32/48 MHz（含 32 MHz 二分 16 MHz）各档下 I2C 时序推导与 LPUART 波特率的寄存器级复查全部通过，佐证 MCCR 时序推导在全部时钟档位下成立。**其余待实测后升级 ✅**（需 I2C 上拉 + 0x50/0x2AA 从机或临时短接 SDA-GND）：重复 START 与 STOP 的实际线波形、**主机使能关闭（`MCR.MEN = 0`）后总线上是否多出一个 STOP（优先级最高）**、10 位地址的两段序列、SCL/SDA 的 VOL/VOH 与 3.3 V / 1.8 V 下的电平识别窗口（`HSI2C_LSEL` 与 DS 表 5-22 注 2 的冲突项）、总线上的实际 SCL 频率、`hsi2c_slave_self_loop` 的自环收发（从机单步 API、四路 `SIER` 中断清标志、重复 START 段边界与全零错误计数——只需 I2C 上拉，无需外部从机；同时可顺带核对差异台账中「AVF 置位时机」「SCR0.RST 释放延展」两条手册未说明项在 7 位地址场景下的行为）。
+
+### HC32L021 adc
+
+🧪 已编写待测试。`hc32-ddl-hal`（feature 同上）实现 ADC `ddl_v2`（RM Rev1.20 第 18 章，12 位 SAR，基址 0x4000_2400；模块入口 `src/adc/mod.rs` + 寄存器后端 `src/adc/adc_v2.rs`）：本系列只有 SQR 扫描一种转换方式（最多 4 个转换槽，每槽任选一路通道），没有 BGR 外设，与 HC32L110 的 `adc/ddl_v4`（单次/连续/累加/比较，依赖 BGR）是不同 IP；两种布局只共用入口里的 `ClockDiv`、`AinPin` 与 `AdcPeri`。覆盖范围：
+
+- 序列：`Sequence<const N: usize>`（`N` = 1~4，越界在编译期被常量断言拒绝）按槽 0~N-1 给出通道，`SQR1.CNT = N - 1`；启动后先转换最高号槽（RM 18.3.3），结果落在 `SQRRESULTx`，下标即槽号；
+- 通道：AIN0~AIN7（PA00/PA02/PA03/PA05/PA09/PA10/PA11/PA12，`Channel::Ain3`/PA05 只在 20 引脚封装引出，随 `hc32l021-20pin` 门控）、VCAP、AVCC/3；`AinPin` trait 把引脚单例映射到通道号；外部通道引脚须先经 `gpio::Flex::set_as_analog` 配成模拟端口；
+- 配置：参考电压 AVCC / EXVREF（`CR0.REF`）、采样周期 2~127 个 ADCCLK 共 16 档（`CR0.SAM`，一次转换 = 采样周期 + 12 个 ADCCLK）、时钟分频 1/2/4/8（`CR0.CLKDIV`）、偏置电流（`CR0.IBSEL`，只开放 RM 允许的两档）；
+- 启动与读取：`start()`（按 RM 18.4.1 步骤 9/10 先清 `SQRIF` 再写 `START = 1`，`START` 只写 1、从不写 0）、`is_busy()`（读 `SQRSTART.START`）、`is_complete()` / `clear_complete()`（`ICR` 写 0 清除）、`wait_complete()`（带超时轮询）、`result(slot)` / `read_results::<N>()`，以及一步到位的 `blocking_read(&Sequence<N>)` 与 `blocking_read_channel(Channel)`；`disable()` / `set_clock_div()`（以及 `Adc::new`）在转换进行中 panic（RM 18.5.2：`CLKDIV` 仅空闲可改、`EN` 建议空闲时关闭）；
+- 时钟校验：`Adc::new` / `set_clock_div` / `set_sample_time` 在改动硬件之前校验 RM 18.5.2 的分频约束（HCLK 经分频得到时 `CLKDIV` 必须大于 1）与 DS Rev1.20 表 5-25 的 ADC 时钟范围 0.3~24 MHz、采样率下限 0.02 Msps，不满足返回 `ConfigError`（`ClockDivRequired` / `ClockOutOfRange` / `SampleRateTooLow`）且不改寄存器；与供电相关的上限（ADC 时钟 8/4 MHz、采样率 0.5/0.25 Msps）HAL 无从得知，由应用保证；
+- 外部触发（RM 18.4.2）：`Trigger` 对应 `EXTTRIGGER` 的 8 个独热编码，`set_trigger` 整字段写入，选中触发源时按手册步骤一并置 `CR0.IE`、清完成标志；模块级中断开关 `set_interrupt_enabled`，NVIC 向量 `ADC`（中断号 24）由应用配置；
+- 辅助：`clock()` / `sample_rate()`，`avcc_millivolts(vcap, avcc_div3)`（与厂商例程 `adc_scan_sqr_avcc` 同公式，由 VCAP 与 AVCC/3 读数反推 AVCC）。
+
+未覆盖：中断驱动的状态机与回调（只有 `IE` 开关）；外部触发源自身的配置（定时器触发使能、引脚中断等，归各外设驱动）；DMA；低功耗模式下的转换。
+
+证据：三个料号 `cargo check --target thumbv6m-none-eabi` 无警告通过（L110/L13x/F420 共 17 个料号逐个回归零警告，零料号/双料号诊断不变）；板包 `hc32l021-core` / `hc32l110-stk` / `hc32l136-stk` 的 `cargo build --locked --release --bins` 无警告；临时链接程序（不入库）覆盖全部公开 API（含三种 `ConfigError`）并在 release 下链接通过，`Sequence<0>` / `Sequence<5>` 在编译期被拒绝；反汇编核对 `CR0` 只做读-改-写（保留位的读出值不被改写）、`PERI_CLKEN0` 位 16、`SQR0` / `SQR1` / `SQRRESULTx` / `IFR` / `ICR` / `EXTTRIGGER` / `SQRSTART` 的访问偏移，以及 `set_trigger` 的「置 `IE` → 清标志 → 写触发源」顺序；`T_ADCSTART` 等待循环在板包 release / dev 档位均为 `nop` + 自减 + 跳转（每轮 4 个 HCLK 周期），延时按 2 倍余量折算。差异台账 `docs/sdk-doc-discrepancies/hc32l021.md` 新增 6 条 ADC 条目（启动前清标志、时钟校验、触发源编码、外部触发的 `IE`、SVD 的 `START` 访问属性、转换次数校验）。板包 `hc32l021-core` 新增 `adc_avcc`（无需接线：`configure_sequence` → `start` → `wait_complete` → `read_results` 手工流程跑 VCAP + AVCC/3 两槽，AVCC/3 码值、反推 AVCC 与 VCAP 理论码值三方核对，`clock()`/`sample_rate()` 断言）与 `adc_ain_pa03`（PA03↔AVCC 接线：`Flex::set_as_analog` + `AinPin` 通道断言 + 三槽 `blocking_read`，按码值 × AVCC ÷ 4095 换算并交叉核对，`blocking_read_channel` 复测），连同既有例程共 15 个 ELF 均通过 `cargo build --bins` 与 `cargo build --locked --release --bins` 目标链接（两例程 release text+rodata+data 2548 / 2700 字节，无警告），仓库根 `cargo fmt --all -- --check` 通过。
+
+审阅经过：驱动本身已通过独立审阅（审阅 agent 只读 RM Rev1.20 / DS Rev1.20 / SDK Rev1.2.1 与待审代码，逐项核对寄存器位表、访问副作用、RM 18.4.1/18.4.2 流程、DS 引脚表与电气特性）。首轮提出并已修订三项：`ADC_CR0` 复位值 0x0004_2000 被误读为「位 14 保留位与 `REF` 置位」（实际置位的是位 18/13，即 SAM = 0b0010、IBSEL = 0b10、REF = 0 AVCC——4 处注释已按真实解码改写，台账中基于该误读的条目已撤销）、`T_ADCSTART` 延时在 HCLK < 1 MHz 时欠等待（折算改为单次除法，全时钟范围等待 ≥ 2×`T_ADCSTART`）、`configure_sequence` 缺转换中防护（已加空闲断言与 `# Panics` 文档）；复核通过后按 AGENTS.md 第 4 条编写板级例程（只以上述手册、SDK 例程 `example/adc` 与定稿驱动代码为依据，不参考 STM32/Embassy 实现）。

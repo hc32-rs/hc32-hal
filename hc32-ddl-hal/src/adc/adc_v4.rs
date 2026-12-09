@@ -28,7 +28,12 @@
 //! 参考电压：内部 1.5V/2.5V 来自 BGR，**使用 ADC 前必须使能 BGR**（RM
 //! 24.1 注 3），因此 [`Adc::new`] 要求持有 [`Bgr`]（外部参考/AVCC 亦然，
 //! RM 为硬性表述）并检查其已使能。BGR 使能后约 20us 稳定，由应用等待。
+//!
+//! 本文件是 `adc/ddl_v4` 的 IP 后端（原单文件 `adc.rs` 原样迁入）；两种
+//! 布局经核对语义一致而共用的 [`ClockDiv`]、[`AinPin`] 与 [`AdcPeri`]
+//! 定义在模块入口 `adc/mod.rs`。
 
+use super::{AdcPeri, AinPin, ClockDiv};
 use crate::bgr::Bgr;
 use crate::clock::{PeripheralGate, clocks, enable_peripheral};
 use crate::pac;
@@ -65,40 +70,6 @@ impl Reference {
             Reference::Internal2V5 => Some(2500),
             Reference::External => None,
             Reference::Avcc => None,
-        }
-    }
-}
-
-/// ADC 时钟分频（ADC_CR0.CLKSEL，RM 21.10.1 位 3:2）：AdcClk = PCLK / N。
-#[derive(Debug, Copy, Clone, Eq, PartialEq)]
-pub enum ClockDiv {
-    /// PCLK 不分频（编码 00）。
-    Div1,
-    /// PCLK / 2（编码 01）。
-    Div2,
-    /// PCLK / 4（编码 10）。
-    Div4,
-    /// PCLK / 8（编码 11）。
-    Div8,
-}
-
-impl ClockDiv {
-    const fn encode(self) -> u8 {
-        match self {
-            ClockDiv::Div1 => 0,
-            ClockDiv::Div2 => 1,
-            ClockDiv::Div4 => 2,
-            ClockDiv::Div8 => 3,
-        }
-    }
-
-    /// 分频系数。
-    pub const fn divider(self) -> u32 {
-        match self {
-            ClockDiv::Div1 => 1,
-            ClockDiv::Div2 => 2,
-            ClockDiv::Div4 => 4,
-            ClockDiv::Div8 => 8,
         }
     }
 }
@@ -782,16 +753,8 @@ pub fn temperature_millicelsius(adc_value: u16, trim: u16, vref_mv: u32) -> i32 
 // 引脚映射（手写，出处：RM 21.10.1 与 RM 表 6-2/DS 引脚表）
 // ---------------------------------------------------------------------------
 
-/// ADC 外部输入引脚能力：引脚单例到 AIN 通道号的映射。
-///
-/// 映射出处：RM 21.10.1 SEL 位表与 RM 表 6-2（两处的引脚标注一致），
-/// DS 第 4 章引脚表同。使用对应通道前，引脚须经
-/// [`crate::gpio::Flex::set_as_analog`] 配置为模拟端口（PxADS = 1）。
-pub trait AinPin: crate::gpio::Pin {
-    /// AIN 通道号（0~8，对应 [`Channel::Ain0`]~[`Channel::Ain8`]）。
-    const CHANNEL: u8;
-}
-
+// [`AinPin`] 的 HC32L110 引脚实现：映射出处为 RM 21.10.1 SEL 位表与
+// RM 表 6-2（两处的引脚标注一致），DS 第 4 章引脚表同。
 macro_rules! impl_ain_pin {
     ($pin:ident => $ch:literal) => {
         impl AinPin for crate::peripherals::$pin {
@@ -815,22 +778,3 @@ impl_ain_pin!(P35 => 5);
 impl_ain_pin!(P36 => 6);
 impl_ain_pin!(P01 => 7);
 impl_ain_pin!(P02 => 8);
-
-/// ADC 实例单例。
-#[derive(Copy, Clone)]
-pub struct AdcPeri {
-    _private: (),
-}
-
-impl crate::peripheral::PeripheralType for AdcPeri {}
-
-impl AdcPeri {
-    /// 直接取得该实例，绕过 [`crate::init`] 的独占检查。
-    ///
-    /// # Safety
-    ///
-    /// 调用方须保证同一实例不被两处同时持有。
-    pub unsafe fn steal() -> Peri<'static, Self> {
-        unsafe { Peri::new_unchecked(Self { _private: () }) }
-    }
-}

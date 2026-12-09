@@ -214,6 +214,17 @@ pub mod lpuart;
     peri_hsi2c
 ))]
 pub mod hsi2c;
+// HC32L021 的 ADC（adc/ddl_v2）：SQR 扫描转换，不依赖 BGR（本系列没有
+// BGR 外设）；门控经 SYSCTRL（PERI_CLKEN0.ADC），引脚映射 trait 经 GPIOA。
+#[cfg(all(
+    feature = "hc32l021",
+    feature = "_chip-selected",
+    adc_ddl_v2,
+    gpio_ddl_v3_2,
+    sysctrl_ddl_v2_3,
+    peri_adc
+))]
+pub mod adc;
 
 mod peripheral;
 // 引脚单例与 Peripherals 集合当前按系列手写（PAC 元数据暂缺引脚

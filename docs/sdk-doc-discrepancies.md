@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | HC32L110 | [hc32l110.md](sdk-doc-discrepancies/hc32l110.md) | 36 |
 | HC32L13x | [hc32l13x.md](sdk-doc-discrepancies/hc32l13x.md) | 9 |
-| HC32L021 | [hc32l021.md](sdk-doc-discrepancies/hc32l021.md) | 26 |
+| HC32L021 | [hc32l021.md](sdk-doc-discrepancies/hc32l021.md) | 32 |
 | HC32F420 | [hc32f420.md](sdk-doc-discrepancies/hc32f420.md) | 4 |
 
 ## HC32L110
@@ -105,3 +105,9 @@
 - HSI2C · SDK 从机时序参数注释的单位与寄存器定义不符
 - HSI2C · SDK 用 SSR 整字写 SSCR 清从机标志，依赖保留位同号的未定义行为
 - HSI2C · SCR0.RST 是否释放进行中的时钟延展，手册未说明
+- ADC · RM 要求每次启动前清除 SQRIF，SDK 的 ADC_SqrStart 与轮询例程未清
+- ADC · SDK 不校验 ADC 时钟的分频约束、频率范围与采样率下限
+- ADC · SDK 把外部触发源当位掩码读写，RM 定义为单选编码
+- ADC · RM 的外部触发流程含 IE = 1，未说明 IE = 0 时触发是否有效
+- ADC · SVD 将 SQRSTART.START 标为只写，RM 定义为可读
+- ADC · RM 要求转换次数与通道数一致且不超过 4，SDK 的 u32SqrCount 未校验
