@@ -78,7 +78,7 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 | dac | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | ➖ |
 | debug_active | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | ➖ |
 | dmac | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ⬜ | ➖ |
-| flash | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | [🧩](#hc32l110-flash) |
+| flash | ⬜ | ⬜ | ⬜ | ⬜ | [🧪](#hc32l021-flash) | ⬜ | [🧩](#hc32l110-flash) |
 | gpio | ⬜ | ⬜ | ⬜ | [🧩](#hc32f420-gpio) | [✅](../examples/ddl/hc32l021-core/README.md#构建与板测状态) | ⬜ | [🧪](#hc32l110-gpio) |
 | gpioaux | ➖ | ➖ | ➖ | ⬜ | ⬜ | ➖ | ➖ |
 | gtim | ➖ | ➖ | ➖ | ⬜ | ⬜ | ➖ | ➖ |
@@ -441,7 +441,7 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 
 ### HC32L110 flash
 
-🧩 已编写缺例程。`hc32-ddl-hal` 的 `flash.rs` 实现 FLASH `ddl_v3`（RM 7 章，基址 0x4002_0000）：擦写时序参数装载（`configure_timing(hclk)` 按 RM 7.4 表 7-1 公式缩放八个 FLASH_Tx 寄存器，校验 1~32 MHz，非 4 MHz 时钟经 `clock::init` 切换后须重新装载）、字节/半字/字编程与 Sector（512 B）/全片擦除（RM 7.3，操作前后自动全片解锁/加锁，与 SDK 同做法）、SLOCK 保护位图读写（RM 7.6，每 2 KB 一位）、报警标志与中断使能（IF0/IF1、IE 位 0/1，NVIC #30 `FLASH_RAM`）、embedded-storage 0.3 `ReadNorFlash`/`NorFlash`（READ_SIZE 1、WRITE_SIZE 1、ERASE_SIZE 512）。受保护寄存器（FLASH_Tx/CR/SLOCK）经 BYPASS 0x5A5A/0xA5A5 序列在 PRIMASK 临界区改写并回读校验（RM 7.7）；容量取自 RM 26.3 容量寄存器（16 KB 的 B4/C4 与 32 KB 的 B6/C6 通用），读等待周期 FLASH_CR.WAIT 由 clock 模块管理（RM 7.5）。SDK `flash.c` 中断位映射与 RM 矛盾（差异台账已登记），驱动按 RM 实现，中断语义待板测首验。待例程与板测后升级 ✅。
+🧩 已编写缺例程。`hc32-ddl-hal` 的 `flash/` 实现 FLASH `ddl_v3`（入口 `flash/mod.rs` + 寄存器后端 `flash/flash_v3.rs`；L021 的 ddl_v1 布局接入时从原单文件 `flash.rs` 拆分，L110 代码原样迁入 flash_v3.rs、公开 API 与行为不变（独立审阅确认）；RM 7 章，基址 0x4002_0000）：擦写时序参数装载（`configure_timing(hclk)` 按 RM 7.4 表 7-1 公式缩放八个 FLASH_Tx 寄存器，校验 1~32 MHz，非 4 MHz 时钟经 `clock::init` 切换后须重新装载）、字节/半字/字编程与 Sector（512 B）/全片擦除（RM 7.3，操作前后自动全片解锁/加锁，与 SDK 同做法）、SLOCK 保护位图读写（RM 7.6，每 2 KB 一位）、报警标志与中断使能（IF0/IF1、IE 位 0/1，NVIC #30 `FLASH_RAM`）、embedded-storage 0.3 `ReadNorFlash`/`NorFlash`（READ_SIZE 1、WRITE_SIZE 1、ERASE_SIZE 512）。受保护寄存器（FLASH_Tx/CR/SLOCK）经 BYPASS 0x5A5A/0xA5A5 序列在 PRIMASK 临界区改写并回读校验（RM 7.7）；容量取自 RM 26.3 容量寄存器（16 KB 的 B4/C4 与 32 KB 的 B6/C6 通用），读等待周期 FLASH_CR.WAIT 由 clock 模块管理（RM 7.5）。SDK `flash.c` 中断位映射与 RM 矛盾（差异台账已登记），驱动按 RM 实现，中断语义待板测首验。待例程与板测后升级 ✅。
 
 ### HC32L110 bt
 
@@ -606,3 +606,19 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 证据：`cargo check -p hc32-ddl-hal --target thumbv6m-none-eabi --no-default-features --features hc32l021b8ub` 与 `--features hc32l021c8ub` 均通过（touch `src/iwdt.rs` 强制重编译，零警告）；板包 `examples/ddl/hc32l021-core` 的 `cargo build --bins --release` 通过并生成 `iwdt_reset` ELF（连同既有例程共 17 个）；仓库根与板包目录 `cargo fmt --all -- --check` 通过。门控接线核对：`peripheral-versions.csv` 与各 family yaml 中仅 HC32L021 的 IWDT 为 `iwdt/ddl_v1_2`（F420/A052/F052 为 `ddl_v1`、F002 为 `ddl_v1_1`、L12x 为 `ddl_v1_3`），`build.rs` 的 `(("iwdt", "ddl_v1_2"), …)` 条目不会在其他系列误开本模块；`lib.rs` 门控 cfg 集合与 lpuart/hsi2c/adc 等 L021 模块一致（`hc32l021` + `_chip-selected` + 版本 cfg + `sysctrl_ddl_v2_3` + `peri_iwdt`）。
 
 审阅经过：独立审阅（只读 RM Rev1.20 / DS Rev1.20 / SDK Rev1.2.1 / PAC / SVD / 差异台账）逐项核对键值序列、CR/ARR/WINR/SR 位号与访问属性、复位值（SVD 与 RM 一致：`ARR`/`WINR` = 0xFFF、`RESET_FLAG` = 0x03）、PAC `write()` 从 0 起写的整字写路径、`KR` 只写不可读、NVIC #22、`PERI_CLKEN0` 位 15 与门控发放逻辑，全部成立。审阅提出 4 条文档级修订意见（不涉及硬件行为，无需交回复核），已由实现 agent 全部修订：① `reset_caused_by_iwdt` 文档改为「上电复位时 `RESET_FLAG` 复位值 0x03、其余复位类型下各标志状态手册未说明」（原「上电复位后其余位状态不定」与 RM 6.6.8 矛盾）；② 差异台账 IWDT 条目改写——RM 表 14-1 表头经回原始 PDF p.248 核对为 `ARR[11:0]=0xFFF`（正确），「0xFFFF」是本仓库 markdown 转换稿的转换误差而非 RM 笔误，并补充 SDK 例程注释的正确行号（`iwdt_reset/main.c:121`、`iwdt_int/main.c:99`）；③ `SYNC_TIMEOUT` 注释改按 RCL 32.768 kHz 系统时钟口径估算（约 18 s，结论不变）；④ 对「标志不清则中断持续触发」「门控关则寄存器不可写」「停止序列插入写入无效」三处手册未逐字说明的推断补标注，`timeout_millis` 补 Div4 小重载整数截断为 0 ms 的说明。板测状态：`iwdt_reset` 例程已编写待上板（无需接线，烧录即可观察两轮循环现象；溢出时长实测与 RC10K ±50% 偏差待记录）。
+
+### HC32L021 flash
+
+🧪 已编写待测试。`hc32-ddl-hal`（feature 同上）实现 FLASH `ddl_v1`（RM Rev1.20 第 4 章，紧凑型布局，基址 0x4002_0000；模块入口 `src/flash/mod.rs` + 寄存器后端 `src/flash/flash_v1.rs`，与 HC32L110 的 `ddl_v3` 共用公开 API——原单文件 `flash.rs` 在本次接入时拆分，L110 代码原样迁入 `flash/flash_v3.rs`，公开路径 `hc32_ddl_hal::flash` 不变）。覆盖范围：
+
+- 编程与擦除：`write_u8`/`write_u16`/`write_u32`（RM 4.3.3 Byte/Half-word/Word 三种写法，半字 2 对齐、字 4 对齐违例在触碰硬件前返回 `Misaligned`，RM 4.1 硬件行为是 Hard Fault）、`erase_sector`（RM 4.3.1，512 B × 128 Sector）、`erase_chip`（RM 4.3.2，文档注明应从 RAM 执行——从 Flash 内执行会被硬件禁止）、embedded-storage 0.3 `ReadNorFlash`/`NorFlash`（READ_SIZE 1、WRITE_SIZE 1、ERASE_SIZE 512，`erase` 带扇区对齐与容量检查、`write` 逐字节编程）；
+- 操作序（RM 4.3.1/4.3.2/4.3.3 步骤 1~8）：每操作等 BUSY → BYPASS 写序列设 `CR.OP`（回读校验、失败整组重试）→ 全片解锁 SLOCK0（0xFFFF_FFFF，RM 4.3.2 步骤 5 同值）→ 存储器映射写触发 → 等 BUSY → 收尾把 `CR.OP` 恢复为读模式 0b00（RM 4.4.2 深度睡眠要求，SDK 例程需应用手动恢复，HAL 代劳）并恢复全片加锁（0x0000_0000）；受保护寄存器（CR、SLOCK0）经 PRIMASK 临界区内 BYPASS 0x5A5A/0xA5A5 序列改写并回读校验（RM 4.2.3 步骤 4），ICLR/BYPASS 无需序列（RM 4.2.3 清单）；
+- 保护：`protection()`/`set_protection()` 读写 SLOCK0 32 位位图（位 k 保护 Sector 4k~4k+3，复位值 0 全片保护、外设复位无效，RM 4.4.6）；`set_read_only` 全片只读 `CR.RO`（RM 4.2.3/4.3 注意——HAL init 有意不复现厂商 `SystemInit` 的 RO=1，驱动不自动解除/恢复 RO）；`protect_level()` 读 `FLASH_LOCK_ST` 的 Level0~3（RM 4.2.3 数据读出保护/4.4.7，等级由编程工具配置、软件只读）；
+- 报警中断：`flag`/`clear_flag`/`enable_interrupt`——IFR.PC/PROT 与 CR.IE[5]/IE[6] 按 RM 位定义实现（SDK `flash.h` 宏注释互换、`FLASH_IntEnable`/`IntDisable` 单发不回读，差异台账已登记）；ICLR 用「目标位写 0、另一标志位写 1」整字写（RM 4.4.4 写 0 清除、写 1 无效、读出恒为 1）；中断向量 `pac::Interrupt::FLASH`（IRQ 30）；`enable_interrupt` 为非原子读-改-写，文档注明并发改写须调用方串行化（手册未说明并发语义）；
+- 容量：读 RM 23.3.3 容量寄存器 0x0010_0760（`FLASHSIZE` = 0x0001_0000 即 64 KiB，DS Rev1.20 各料号一致）缓存为 `capacity()`，地址范围校验以此为准。
+
+未覆盖：连续编程 `CR.CONTP`（RM 4.3.4，只能从 RAM 执行且期间禁止对 Flash 读）与深度休眠低功耗 `CR.DPSTB_EN`（复位即为 1）不在驱动范围；`erase_chip` 的 RAM 执行路径无例程（板级例程明确不做全片擦除，会擦掉运行中的程序）；报警中断到 NVIC 的实际路由待板测首验。
+
+证据：`cargo check -p hc32-ddl-hal --target thumbv6m-none-eabi --features <料号>,rt` 复核通过零警告——hc32l021c8pb 与 hc32l110c6pa（flash 门控两种形态各一）、hc32l136k8ta 与 hc32f420katb（flash 不编译：L13x 的 `flash_ddl_v3_2`、F420 的 `flash_ddl_v2` 均无 DRIVER_BACKENDS 条目，cfg 不发放；实现方另记录 12 料号全过）；板包 `examples/ddl/hc32l021-core` 的 `cargo build --bins` 与 `cargo build --locked --release --bins` 通过并生成 `flash_erase_write` ELF（连同既有例程共 18 个）；仓库根与板包目录 `cargo fmt --all -- --check` 通过。门控接线核对：`build.rs` 的 `(("flash", "ddl_v1"), &["sysctrl_ddl_v2_3"])` 依赖 SYSCTRL——FLASH 门控在 PERI_CLKEN0 位 31（RM 6.6.9，复位值 0x8080_0000 位 31 = 1，SVD 实证），落点 `clock/l021.rs` 的 `PeripheralGate::Flash` → `PERI_CLKEN0.flash_en`；`lib.rs` 的 flash 模块按后端拆两条声明（`all(flash_ddl_v3, sysctrl_ddl_v2_2, peri_flash)` 与 `all(flash_ddl_v1, sysctrl_ddl_v2_3, peri_flash)`），把 sysctrl 后端 cfg 绑进门控——sysctrl cfg 的发放还要求 GPIO 等组合依赖齐全，从而保证 flash 模块依赖的 clock 模块（`PeripheralGate::Flash`/`enable_peripheral`）在发放 flash cfg 的型号上必然已编译（元数据级 DRIVER_BACKENDS 依赖核对不覆盖这一点）；现有芯片各只有一个 FLASH 实例，两条 cfg 不可能同时成立。
+
+审阅经过：独立审阅（只读 RM Rev1.20 / DS Rev1.20 / SDK Rev1.2.1 / PAC `flash_ddl_v1.rs` 与 `hc32l021c8ub/pac.rs` / `HC32L021.svd` / 差异台账）逐项核对 CR/IFR/ICLR/BYPASS/SLOCK0/LOCK_ST 位表与访问属性、SVD 复位值（CR 0x200 → DPSTB_EN 复位为 1、RO 复位 0；SLOCK0 复位 0；ICLR 复位 0xF）、容量寄存器地址 0x0010_0760、操作序列与 RM 4.3.1/4.3.2/4.3.3 步骤 1~8 逐步对应、写序列三步之间无插入写（`interrupt::free` 只写 PRIMASK 内核寄存器、`Reg::modify` 只夹带目标寄存器读，RM 4.2.3 注意条款满足）、IE 位映射与 IRQ 30、PERI_CLKEN0 复位值与门控落点、L110 回归等价（对照 `git show HEAD:hc32-ddl-hal/src/flash.rs`：方法集合/签名/错误类型/trait 常量/SLOCK u16 语义/`configure_timing` 公式与 1~32 MHz 校验/容量寄存器 0x0010_0C70，`lock()`→`finish_op()` 对 ddl_v3 构建编译后等价），全部成立；差异台账 4 条 FLASH 条目的「HAL 处理」栏与代码逐条一致。审阅提出 5 条意见已全部修订并复核通过：① mod.rs 与台账对「SDK 擦写函数不触碰 SLOCK0」的表述更正（`FLASH_ChipErase` 自行全片解锁但不恢复，flash.c:551-554）；② L110 条目补回「CR.WAIT 由 clock 模块在时钟切换时管理（RM 7.5）」；③ lib.rs flash 门控按后端拆两条，封死「flash 发 cfg 而 clock 未编译」的构建缺口；④ `enable_interrupt` 补并发串行化注意；⑤ SDK 函数名改全名、`clear_flag` 文档补 ICLR 只写/读出恒为 1（RM 4.4.4）。板测状态：`flash_erase_write` 例程已编写待上板（无需接线，烧录即可观察；LED 熄灭 = 通过，失败短闪 N 次 = 步骤号；`CAPACITY`/`INIT_SLOCK`/`LEVEL`/`SLOCK_AFTER`/`FLAGS`/`STEP`/`PASS` 经 SWD 读 static 记录）。

@@ -99,7 +99,9 @@ const GPIO_DRIVER_BACKENDS: &[(&[&str], (&str, &str), &[(&str, &str)])] = &[
 ///   trait 经 GPIOA（gpio_ddl_v3_2）；
 /// - CRC（两个布局）/AES/WDT/IWDT（iwdt/ddl_v1_2）/CLK_TRIM：仅
 ///   SYSCTRL 门控；
-/// - FLASH ddl_v3：擦写时序/保护寄存器均为本外设自有，门控经 SYSCTRL。
+/// - FLASH ddl_v3：擦写时序/保护寄存器均为本外设自有，门控经 SYSCTRL；
+/// - FLASH ddl_v1（HC32L021）：无擦写时序寄存器（时序硬件固定），保护
+///   寄存器为本外设自有，门控经 SYSCTRL。
 /// - ADC/VC/BGR（L110 模拟前端）：组合依赖含 BGR 的相互要求与 GPIO
 ///   引脚映射，直接在表内注释逐项说明；
 ///
@@ -108,6 +110,10 @@ const GPIO_DRIVER_BACKENDS: &[(&[&str], (&str, &str), &[(&str, &str)])] = &[
 const DRIVER_BACKENDS: &[((&str, &str), &[&str])] = &[
     (("sysctrl", "ddl_v2_2"), &["gpio_ddl_v2", "flash_ddl_v3"]),
     (("flash", "ddl_v3"), &["sysctrl_ddl_v2_2"]),
+    // HC32L021 的 FLASH ddl_v1：擦写时序硬件固定（无 FLASH_Tx 寄存器），
+    // 保护/模式寄存器（CR、SLOCK0）为本外设自有；门控经 SYSCTRL
+    // （PERI_CLKEN0.FLASH，复位为开，SDK 依赖复位态，HAL 不依赖）。
+    (("flash", "ddl_v1"), &["sysctrl_ddl_v2_3"]),
     (
         ("sysctrl", "ddl_v3_1"),
         &["gpio_ddl_v3_3", "flash_ddl_v3_2", "bgr_ddl_v1_1"],

@@ -149,16 +149,6 @@ pub mod bgr;
     sysctrl_ddl_v2_2
 ))]
 pub mod vc;
-// FLASH：擦写时序/保护寄存器为本外设自有，门控经 SYSCTRL（依赖核对见
-// build.rs 的 DRIVER_BACKENDS）。
-#[cfg(all(
-    feature = "hc32l110",
-    feature = "_chip-selected",
-    flash_ddl_v3,
-    sysctrl_ddl_v2_2,
-    peri_flash
-))]
-pub mod flash;
 // UART：波特率定时器占用 BT（RM 15.1/16.1）、引脚复用经 GPIO、门控
 // 与频率经 SYSCTRL。
 #[cfg(all(
@@ -184,9 +174,20 @@ pub mod aes;
 pub mod clk_trim;
 #[cfg(all(any(crc_ddl_v1, crc_ddl_v2_1), peri_crc))]
 pub mod crc;
+// FLASH：擦写/时序/保护寄存器为本外设自有（经 BYPASS 序列改写），门控
+// 与容量经 SYSCTRL（依赖核对见 build.rs 的 DRIVER_BACKENDS）。两种布局
+// （L110 ddl_v3、L021 ddl_v1）共用入口 flash/mod.rs，寄存器差异在
+// flash/flash_v*.rs；无手写实例数据，与 crc_ddl_v1 一样维持 steal()
+// 入口。与 clock 模块同款按后端分别声明：flash 驱动经 enable_peripheral
+// 依赖 clock 模块，而 sysctrl 后端 cfg 的发放还要求 GPIO 等组合依赖齐全，
+// 把 sysctrl cfg 写进门控即保证 clock 模块在本型号上必然可用（元数据级
+// 的 DRIVER_BACKENDS 依赖核对不覆盖这一点）。
+#[cfg(all(flash_ddl_v3, sysctrl_ddl_v2_2, peri_flash))]
+pub mod flash;
+#[cfg(all(flash_ddl_v1, sysctrl_ddl_v2_3, peri_flash))]
+pub mod flash;
 #[cfg(all(wdt_ddl_v1, peri_wdt))]
 pub mod wdt;
-
 // HC32L021 的 IWDT（iwdt/ddl_v1_2）：独立 RC10K 时钟的独立/窗口看门狗，
 // KR 键值序列操作；门控经 SYSCTRL（PERI_CLKEN0.IWDT），溢出动作复位或
 // 中断（NVIC #22）。纯寄存器驱动，与 L110 的 WDT（wdt/ddl_v1）是不同

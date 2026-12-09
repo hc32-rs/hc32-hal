@@ -13,6 +13,9 @@ cortex-m-rt = { version = "0.7", features = ["device"] }
 # HSI2C 例程要直接调用 `embedded-hal` 1.0 的 `I2c` trait（write /
 # read / write_read / transaction），需要能引用该 crate 的类型。
 embedded-hal = "1.0"
+# flash 例程要直接调用 FLASH 驱动的 `ReadNorFlash`/`NorFlash` trait
+# （HAL 未重导出 embedded-storage）。
+embedded-storage = "0.3"
 hc32-ddl-hal = { path = "../../../hc32-ddl-hal", features = ["hc32l021c8pb", "rt", "memory-x"] }
 panic-halt = "1"
 

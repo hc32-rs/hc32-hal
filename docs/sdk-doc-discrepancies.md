@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | HC32L110 | [hc32l110.md](sdk-doc-discrepancies/hc32l110.md) | 36 |
 | HC32L13x | [hc32l13x.md](sdk-doc-discrepancies/hc32l13x.md) | 9 |
-| HC32L021 | [hc32l021.md](sdk-doc-discrepancies/hc32l021.md) | 33 |
+| HC32L021 | [hc32l021.md](sdk-doc-discrepancies/hc32l021.md) | 37 |
 | HC32F420 | [hc32f420.md](sdk-doc-discrepancies/hc32f420.md) | 4 |
 
 ## HC32L110
@@ -112,3 +112,7 @@
 - ADC · SVD 将 SQRSTART.START 标为只写，RM 定义为可读
 - ADC · RM 要求转换次数与通道数一致且不超过 4，SDK 的 u32SqrCount 未校验
 - IWDT · 溢出时间口径：RM 表 14-1 隐含 (ARR+1) 拍而 SDK 注释按 ARR 拍计；另 markdown 转换稿表头多一个 F
+- FLASH · SDK flash.h 的中断使能/标志宏注释与 RM 位定义写反
+- FLASH · RM 擦写步骤要求解锁目标 Sector，SDK 页擦除/编程不触碰 SLOCK0、全片擦除解锁后不恢复，均不恢复 OP
+- FLASH · RM 写序列步骤 4 要求回读校验，SDK 的 FLASH_IntEnable/IntDisable 单发不校验
+- FLASH · SDK 编程函数逐项回读校验并以返回值报错，HAL 不逐项校验、以 IFR 报警标志暴露失败
