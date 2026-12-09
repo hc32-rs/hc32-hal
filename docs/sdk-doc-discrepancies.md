@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | HC32L110 | [hc32l110.md](sdk-doc-discrepancies/hc32l110.md) | 36 |
 | HC32L13x | [hc32l13x.md](sdk-doc-discrepancies/hc32l13x.md) | 9 |
-| HC32L021 | [hc32l021.md](sdk-doc-discrepancies/hc32l021.md) | 32 |
+| HC32L021 | [hc32l021.md](sdk-doc-discrepancies/hc32l021.md) | 33 |
 | HC32F420 | [hc32f420.md](sdk-doc-discrepancies/hc32f420.md) | 4 |
 
 ## HC32L110
@@ -111,3 +111,4 @@
 - ADC · RM 的外部触发流程含 IE = 1，未说明 IE = 0 时触发是否有效
 - ADC · SVD 将 SQRSTART.START 标为只写，RM 定义为可读
 - ADC · RM 要求转换次数与通道数一致且不超过 4，SDK 的 u32SqrCount 未校验
+- IWDT · 溢出时间口径：RM 表 14-1 隐含 (ARR+1) 拍而 SDK 注释按 ARR 拍计；另 markdown 转换稿表头多一个 F

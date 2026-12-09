@@ -187,6 +187,19 @@ pub mod crc;
 #[cfg(all(wdt_ddl_v1, peri_wdt))]
 pub mod wdt;
 
+// HC32L021 的 IWDT（iwdt/ddl_v1_2）：独立 RC10K 时钟的独立/窗口看门狗，
+// KR 键值序列操作；门控经 SYSCTRL（PERI_CLKEN0.IWDT），溢出动作复位或
+// 中断（NVIC #22）。纯寄存器驱动，与 L110 的 WDT（wdt/ddl_v1）是不同
+// IP，故独立成模块。
+#[cfg(all(
+    feature = "hc32l021",
+    feature = "_chip-selected",
+    iwdt_ddl_v1_2,
+    sysctrl_ddl_v2_3,
+    peri_iwdt
+))]
+pub mod iwdt;
+
 // HC32L021 的 LPUART（lpuart/ddl_v4）：波特率发生器在 LPUART 内部
 // （SCNT/BSEL/MODU，RM 15.3.4），不占用定时器；门控经 SYSCTRL
 // （PERI_CLKEN0.LPUART0/1），引脚复用经 GPIOA（gpio_ddl_v3_2）。

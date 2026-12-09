@@ -97,7 +97,8 @@ const GPIO_DRIVER_BACKENDS: &[(&[&str], (&str, &str), &[(&str, &str)])] = &[
 /// - ADC（adc/ddl_v2，HC32L021）：SQR 扫描转换，不依赖 BGR（本系列没有
 ///   BGR 外设）；门控与频率快照经 SYSCTRL（PERI_CLKEN0.ADC），引脚映射
 ///   trait 经 GPIOA（gpio_ddl_v3_2）；
-/// - CRC（两个布局）/AES/WDT/CLK_TRIM：仅 SYSCTRL 门控；
+/// - CRC（两个布局）/AES/WDT/IWDT（iwdt/ddl_v1_2）/CLK_TRIM：仅
+///   SYSCTRL 门控；
 /// - FLASH ddl_v3：擦写时序/保护寄存器均为本外设自有，门控经 SYSCTRL。
 /// - ADC/VC/BGR（L110 模拟前端）：组合依赖含 BGR 的相互要求与 GPIO
 ///   引脚映射，直接在表内注释逐项说明；
@@ -151,6 +152,9 @@ const DRIVER_BACKENDS: &[((&str, &str), &[&str])] = &[
     (("crc", "ddl_v2_1"), &["sysctrl_ddl_v3_1"]),
     (("aes", "ddl_v1"), &["sysctrl_ddl_v3_1"]),
     (("wdt", "ddl_v1"), &["sysctrl_ddl_v2_2"]),
+    // HC32L021 的 IWDT（iwdt/ddl_v1_2）：独立 RC10K 时钟的独立/窗口
+    // 看门狗，KR 键值序列操作；仅 SYSCTRL 门控（PERI_CLKEN0.IWDT）。
+    (("iwdt", "ddl_v1_2"), &["sysctrl_ddl_v2_3"]),
     (("clk_trim", "ddl_v1"), &["sysctrl_ddl_v2_2"]),
     // ADC：门控经 SYSCTRL（PERI_CLKEN.ADC 与 BGR 共用一位），构造依赖
     // BGR（RM 24.1 注 3：使用 ADC 必须使能 BGR），引脚映射 trait 经 GPIO；
@@ -213,6 +217,7 @@ fn main() {
         "peri_crc",
         "peri_aes",
         "peri_wdt",
+        "peri_iwdt",
         "peri_clk_trim",
     ] {
         println!("cargo:rustc-check-cfg=cfg({instance})");

@@ -86,7 +86,7 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 | hsi2c | ➖ | ➖ | ➖ | ➖ | [🧪](#hc32l021-hsi2c)（时钟档位已板测，见下） | ➖ | ➖ |
 | i2c | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
 | i2s | ⬜ | ➖ | ➖ | ➖ | ➖ | ⬜ | ➖ |
-| iwdt | ➖ | ➖ | ➖ | ⬜ | ⬜ | ➖ | ➖ |
+| iwdt | ➖ | ➖ | ➖ | ⬜ | [🧪](#hc32l021-iwdt) | ➖ | ➖ |
 | lcd | ➖ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | ➖ |
 | lptim | ➖ | ➖ | ➖ | ➖ | ➖ | ⬜ | [🧪](#hc32l110-lptim) |
 | lpuart | ⬜ | ➖ | ➖ | ➖ | [✅](../examples/ddl/hc32l021-core/README.md#构建与板测状态)（覆盖 LPUART1 实例） | ⬜ | [🧪](#hc32l110-lpuart) |
@@ -591,3 +591,18 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 证据：三个料号 `cargo check --target thumbv6m-none-eabi` 无警告通过（L110/L13x/F420 共 17 个料号逐个回归零警告，零料号/双料号诊断不变）；板包 `hc32l021-core` / `hc32l110-stk` / `hc32l136-stk` 的 `cargo build --locked --release --bins` 无警告；临时链接程序（不入库）覆盖全部公开 API（含三种 `ConfigError`）并在 release 下链接通过，`Sequence<0>` / `Sequence<5>` 在编译期被拒绝；反汇编核对 `CR0` 只做读-改-写（保留位的读出值不被改写）、`PERI_CLKEN0` 位 16、`SQR0` / `SQR1` / `SQRRESULTx` / `IFR` / `ICR` / `EXTTRIGGER` / `SQRSTART` 的访问偏移，以及 `set_trigger` 的「置 `IE` → 清标志 → 写触发源」顺序；`T_ADCSTART` 等待循环在板包 release / dev 档位均为 `nop` + 自减 + 跳转（每轮 4 个 HCLK 周期），延时按 2 倍余量折算。差异台账 `docs/sdk-doc-discrepancies/hc32l021.md` 新增 6 条 ADC 条目（启动前清标志、时钟校验、触发源编码、外部触发的 `IE`、SVD 的 `START` 访问属性、转换次数校验）。板包 `hc32l021-core` 新增 `adc_avcc`（无需接线：`configure_sequence` → `start` → `wait_complete` → `read_results` 手工流程跑 VCAP + AVCC/3 两槽，AVCC/3 码值、反推 AVCC 与 VCAP 理论码值三方核对，`clock()`/`sample_rate()` 断言）与 `adc_ain_pa03`（PA03↔AVCC 接线：`Flex::set_as_analog` + `AinPin` 通道断言 + 三槽 `blocking_read`，按码值 × AVCC ÷ 4095 换算并交叉核对，`blocking_read_channel` 复测），连同既有例程共 15 个 ELF 均通过 `cargo build --bins` 与 `cargo build --locked --release --bins` 目标链接（两例程 release text+rodata+data 2548 / 2700 字节，无警告），仓库根 `cargo fmt --all -- --check` 通过。
 
 审阅经过：驱动本身已通过独立审阅（审阅 agent 只读 RM Rev1.20 / DS Rev1.20 / SDK Rev1.2.1 与待审代码，逐项核对寄存器位表、访问副作用、RM 18.4.1/18.4.2 流程、DS 引脚表与电气特性）。首轮提出并已修订三项：`ADC_CR0` 复位值 0x0004_2000 被误读为「位 14 保留位与 `REF` 置位」（实际置位的是位 18/13，即 SAM = 0b0010、IBSEL = 0b10、REF = 0 AVCC——4 处注释已按真实解码改写，台账中基于该误读的条目已撤销）、`T_ADCSTART` 延时在 HCLK < 1 MHz 时欠等待（折算改为单次除法，全时钟范围等待 ≥ 2×`T_ADCSTART`）、`configure_sequence` 缺转换中防护（已加空闲断言与 `# Panics` 文档）；复核通过后按 AGENTS.md 第 4 条编写板级例程（只以上述手册、SDK 例程 `example/adc` 与定稿驱动代码为依据，不参考 STM32/Embassy 实现）。
+
+### HC32L021 iwdt
+
+🧪 已编写待测试。`hc32-ddl-hal`（feature 同上）实现 IWDT `ddl_v1_2`（RM Rev1.20 第 14 章，独立 RC10K 时钟的 12 位递减看门狗，基址 0x4000_1000，模块 `src/iwdt.rs`；与 HC32L110 的 WDT `ddl_v1` 是不同 IP，后者一旦启动只能由复位结束，本 IP 支持键值停止后再启动，RM 14.3.6）。覆盖范围：
+
+- 寄存器语义：`KR` 五组键值（0xCCCC 启动、0xAAAA 重载、依次 0x1234/0x5678 停止、0x5555 解锁 `CR`/`ARR`/`WINR` 写保护、其余值重新上锁，RM 14.5.2，KR 为只写寄存器）、`CR` 的 `PRS[2:0]`/`IE`/`ACTION`/`PAUSE`（RM 14.5.3 位 2:0/4/5/6）、`ARR`/`WINR` 12 位（复位值 0xFFF，RM 14.5.4/14.5.6 + SVD）、`SR` 的 `RUN`/`OV`/`WINRF`/`ARRF`/`CRF`（RM 14.5.5，`OV` 经整字写 0 清除，SDK `IWDT_OverFlagClear` 同）；
+- 初始化序列（RM 14.4.1/14.4.2 与 SDK `IWDT_Init` 同序）：开 `PERI_CLKEN0.IWDT` 门控（RM 6.6.9 位 15）→ 0xCCCC 启动 → 0x5555 解锁（RM 14.3.7 要求启动后解锁）→ 等三个同步标志清零 → 写 `CR` → 写 `ARR`；窗口模式（`window < reload`）写 `WINR` 靠硬件自动重载收尾（RM 14.3.2/14.4.1 步骤 6~7），独立模式强制写 `WINR = 0xFFF`（保证 `WINR ≥ ARR` 的独立模式条件，RM 14.3.3）后等 `RUN` 再喂狗一次（RM 14.4.2 步骤 6）——`WINR` 写入隐含的自动重载被随后的显式喂狗覆盖；
+- 溢出时间：`Config::timeout_millis()` 按 RM 表 14-1 的 (ARR + 1) 拍口径（与 SDK 例程注释的 ARR 拍口径相差一拍，差异台账已登记）、`Prescaler::tick_micros()` 按 0.1 ms × 分频口径；`reload`/`window` 12 位范围断言；
+- 动作与查询：溢出复位（`RESET_FLAG.IWDT`，RM 6.6.8 位 3）或中断（`ACTION` 与 `IE` 同置，RM 14.3.4；NVIC #22，RM 8.2.5，ISR 用关联函数 `clear_overflow_flag` 写 `SR` = 0 清 `OV`）；`is_running`/`overflow_pending`/`stop`/`start`/`reset_caused_by_iwdt(clear)`（`RESET_FLAG` 位于 SYSCTRL 偏移 0x1C，其余复位标志为写 1 无效属性，读-改-写清 `IWDT` 位不影响它们）。
+
+未覆盖：窗口模式的专用例程与喂狗时机演示（`Config::window` API 已实现）；中断模式例程与 `bind_interrupts` 风格绑定（NVIC 使能归应用）；DeepSleep 暂停（`pause_in_deepsleep`）的低功耗路径；本系列 `RESET_FLAG` 其余复位源的查询封装（归 sysctrl/clock 模块，见 `HC32L021 sysctrl` 未覆盖清单）。
+
+证据：`cargo check -p hc32-ddl-hal --target thumbv6m-none-eabi --no-default-features --features hc32l021b8ub` 与 `--features hc32l021c8ub` 均通过（touch `src/iwdt.rs` 强制重编译，零警告）；板包 `examples/ddl/hc32l021-core` 的 `cargo build --bins --release` 通过并生成 `iwdt_reset` ELF（连同既有例程共 17 个）；仓库根与板包目录 `cargo fmt --all -- --check` 通过。门控接线核对：`peripheral-versions.csv` 与各 family yaml 中仅 HC32L021 的 IWDT 为 `iwdt/ddl_v1_2`（F420/A052/F052 为 `ddl_v1`、F002 为 `ddl_v1_1`、L12x 为 `ddl_v1_3`），`build.rs` 的 `(("iwdt", "ddl_v1_2"), …)` 条目不会在其他系列误开本模块；`lib.rs` 门控 cfg 集合与 lpuart/hsi2c/adc 等 L021 模块一致（`hc32l021` + `_chip-selected` + 版本 cfg + `sysctrl_ddl_v2_3` + `peri_iwdt`）。
+
+审阅经过：独立审阅（只读 RM Rev1.20 / DS Rev1.20 / SDK Rev1.2.1 / PAC / SVD / 差异台账）逐项核对键值序列、CR/ARR/WINR/SR 位号与访问属性、复位值（SVD 与 RM 一致：`ARR`/`WINR` = 0xFFF、`RESET_FLAG` = 0x03）、PAC `write()` 从 0 起写的整字写路径、`KR` 只写不可读、NVIC #22、`PERI_CLKEN0` 位 15 与门控发放逻辑，全部成立。审阅提出 4 条文档级修订意见（不涉及硬件行为，无需交回复核），已由实现 agent 全部修订：① `reset_caused_by_iwdt` 文档改为「上电复位时 `RESET_FLAG` 复位值 0x03、其余复位类型下各标志状态手册未说明」（原「上电复位后其余位状态不定」与 RM 6.6.8 矛盾）；② 差异台账 IWDT 条目改写——RM 表 14-1 表头经回原始 PDF p.248 核对为 `ARR[11:0]=0xFFF`（正确），「0xFFFF」是本仓库 markdown 转换稿的转换误差而非 RM 笔误，并补充 SDK 例程注释的正确行号（`iwdt_reset/main.c:121`、`iwdt_int/main.c:99`）；③ `SYNC_TIMEOUT` 注释改按 RCL 32.768 kHz 系统时钟口径估算（约 18 s，结论不变）；④ 对「标志不清则中断持续触发」「门控关则寄存器不可写」「停止序列插入写入无效」三处手册未逐字说明的推断补标注，`timeout_millis` 补 Div4 小重载整数截断为 0 ms 的说明。板测状态：`iwdt_reset` 例程已编写待上板（无需接线，烧录即可观察两轮循环现象；溢出时长实测与 RC10K ±50% 偏差待记录）。
