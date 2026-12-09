@@ -22,9 +22,10 @@
 //!
 //! 当前 HC32L021 适配了 GPIO（`gpio/ddl_v3_2`，仅 PA 端口）、SYSCTRL
 //! 可配置时钟树（`sysctrl/ddl_v2_3`）、LPUART0/1（`lpuart/ddl_v4`）、
-//! HSI2C（`hsi2c/ddl_v1`，主机与从机）与 ADC（`adc/ddl_v2`，SQR 扫描
-//! 转换）；SPI/ATIM3/CTIM 等实例的驱动后端未适配，`Peripherals` 暂无对应
-//! 字段，驱动逐个接入后按实例 cfg 增加。
+//! HSI2C（`hsi2c/ddl_v1`，主机与从机）、ADC（`adc/ddl_v2`，SQR 扫描
+//! 转换）、VC（`vc/ddl_v2_3`，模拟电压比较器）与 TRNG（`trng/ddl_v1`，
+//! 64 位真随机数）；SPI/ATIM3/CTIM 等实例的驱动后端未适配，
+//! `Peripherals` 暂无对应字段，驱动逐个接入后按实例 cfg 增加。
 //!
 //! 专用脚使用条件（DS Rev1.20 第 3 章引脚表、RM 6.6.3/7.5.2）：
 //!
@@ -132,6 +133,16 @@ macro_rules! l021_peripherals {
             /// 门控条件与 `crate::adc` 模块一致。
             #[cfg(all(adc_ddl_v2, gpio_ddl_v3_2, sysctrl_ddl_v2_3, peri_adc))]
             pub ADC: Peri<'static, crate::adc::AdcPeri>,
+            /// VC（模拟电压比较器，`vc/ddl_v2_3`，VC0/VC1 两个通道）。
+            ///
+            /// 门控条件与 `crate::vc` 模块一致。
+            #[cfg(all(vc_ddl_v2_3, gpio_ddl_v3_2, sysctrl_ddl_v2_3, peri_vc))]
+            pub VC: Peri<'static, crate::vc::VcPeri>,
+            /// TRNG（真随机数发生器，`trng/ddl_v1`）。
+            ///
+            /// 门控条件与 `crate::trng` 模块一致。
+            #[cfg(all(trng_ddl_v1, sysctrl_ddl_v2_3, peri_trng))]
+            pub TRNG: Peri<'static, crate::trng::TrngPeri>,
         }
 
         impl Peripherals {
@@ -169,6 +180,10 @@ macro_rules! l021_peripherals {
                         HSI2C: crate::hsi2c::Hsi2cPeri::steal(),
                         #[cfg(all(adc_ddl_v2, gpio_ddl_v3_2, sysctrl_ddl_v2_3, peri_adc))]
                         ADC: crate::adc::AdcPeri::steal(),
+                        #[cfg(all(vc_ddl_v2_3, gpio_ddl_v3_2, sysctrl_ddl_v2_3, peri_vc))]
+                        VC: crate::vc::VcPeri::steal(),
+                        #[cfg(all(trng_ddl_v1, sysctrl_ddl_v2_3, peri_trng))]
+                        TRNG: crate::trng::TrngPeri::steal(),
                     }
                 }
             }

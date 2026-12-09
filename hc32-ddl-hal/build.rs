@@ -161,6 +161,9 @@ const DRIVER_BACKENDS: &[((&str, &str), &[&str])] = &[
     // HC32L021 的 IWDT（iwdt/ddl_v1_2）：独立 RC10K 时钟的独立/窗口
     // 看门狗，KR 键值序列操作；仅 SYSCTRL 门控（PERI_CLKEN0.IWDT）。
     (("iwdt", "ddl_v1_2"), &["sysctrl_ddl_v2_3"]),
+    // HC32L021 的 TRNG（trng/ddl_v1）：真随机数发生器，无中断/引脚；
+    // 仅 SYSCTRL 门控（PERI_CLKEN0.TRNG，RM 21 章）。
+    (("trng", "ddl_v1"), &["sysctrl_ddl_v2_3"]),
     (("clk_trim", "ddl_v1"), &["sysctrl_ddl_v2_2"]),
     // ADC：门控经 SYSCTRL（PERI_CLKEN.ADC 与 BGR 共用一位），构造依赖
     // BGR（RM 24.1 注 3：使用 ADC 必须使能 BGR），引脚映射 trait 经 GPIO；
@@ -172,6 +175,9 @@ const DRIVER_BACKENDS: &[((&str, &str), &[&str])] = &[
         &["bgr_ddl_v1", "gpio_ddl_v2", "sysctrl_ddl_v2_2"],
     ),
     (("vc", "ddl_v2_1"), &["gpio_ddl_v2", "sysctrl_ddl_v2_2"]),
+    // HC32L021 的 VC（vc/ddl_v2_3）：每通道 CR0/CR1/CR2/SR + VC_TRIM；
+    // 门控经 SYSCTRL（PERI_CLKEN0.VC），输入/输出引脚映射经 GPIOA。
+    (("vc", "ddl_v2_3"), &["gpio_ddl_v3_2", "sysctrl_ddl_v2_3"]),
     (("bgr", "ddl_v1"), &["sysctrl_ddl_v2_2"]),
 ];
 
@@ -224,6 +230,7 @@ fn main() {
         "peri_aes",
         "peri_wdt",
         "peri_iwdt",
+        "peri_trng",
         "peri_clk_trim",
     ] {
         println!("cargo:rustc-check-cfg=cfg({instance})");

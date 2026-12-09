@@ -100,11 +100,11 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 | spi | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | sysctrl | ⬜ | ⬜ | ⬜ | [🧩](#hc32f420-sysctrl) | [✅](../examples/ddl/hc32l021-core/README.md#构建与板测状态)（覆盖 RC48M 4/48 MHz 与各档速率复查） | ⬜ | [🧪](#hc32l110-sysctrl) |
 | tim | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | ➖ |
-| trng | ⬜ | ⬜ | ⬜ | ➖ | ⬜ | ⬜ | ➖ |
+| trng | ⬜ | ⬜ | ⬜ | ➖ | [🧪](#hc32l021-trng) | ⬜ | ➖ |
 | uart | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | [🧪](#hc32l110-uart) |
 | usart | ➖ | ➖ | ➖ | ⬜ | ➖ | ➖ | ➖ |
 | usbfs | ⬜ | ➖ | ➖ | ➖ | ➖ | ⬜ | ➖ |
-| vc | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | [🧪](#hc32l110-vc) |
+| vc | ⬜ | ⬜ | ⬜ | ⬜ | [🧪](#hc32l021-vc) | ⬜ | [🧪](#hc32l110-vc) |
 | wdt | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | [🧪](#hc32l110-wdt) |
 | wwdt | ➖ | ➖ | ➖ | ⬜ | ➖ | ➖ | ➖ |
 
@@ -473,7 +473,7 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 
 ### HC32L110 vc
 
-🧪 已编写待测试。`hc32-ddl-hal` 的 `vc.rs` 实现 VC `ddl_v2_1`（RM 22 章，VC0/VC1 双比较器，NVIC #26/27）：P/N 端输入选择（8 路外部 + N 端 64 阶分压/温度传感器/ADC 参考/VCAP，编码 10 RM 标 Reserved 不开放——SDK 的 BGR 1.2V 命名与手册不符，差异台账已登记）、迟滞与四档偏置（10/20uA 档需 VCC ≥ 2.8V 且手动使能 BGR，RM 22.6.1 注）、八档数字滤波（仅 FLTEN=1 生效）、中断三独立使能位（FALLING/RISING/LEVEL，SDK 强制三选一、驱动按 RM 开放组合）、16 位输出内部路由（TIM 门控/LPTIMER/PCA/TIM4~6 捕获/刹车，RM 22.6.4/22.6.5）与 VCx_OUT 引脚复用（P03/P31/P24/P32，封装门控；P31 与 SWCLK 复用需先 SWD_USE_IO）。门控 PERI_CLKEN.VC 位 17 与 LVD 共用；VC_IFR 标志写 0 清除、FILTER 位读滤波后电平（RM 22.6.6）。HC32L110C6PA 的 `vc_compare` 已链接（VC0：P 端 VCIN1/P25 模拟输入、N 端分压档 31 = 1/2 VCC（VCC 参考，RM 22.6.1/22.1）、1.2uA 偏置（不依赖 BGR）+ 450us 数字滤波、`output()` 轮询驱动 LED）。中断与输出路由/引脚输出路径待后续例程。待板测后升级 ✅。
+🧪 已编写待测试。`hc32-ddl-hal` 的 `vc/vc_v2_1.rs` 实现 VC `ddl_v2_1`（RM 22 章，VC0/VC1 双比较器，NVIC #26/27；模块入口为 `vc/mod.rs`，接入 HC32L021 的 VC `ddl_v2_3` 时从原单文件 `vc.rs` 拆出，L110 代码原样迁入，公开路径 `hc32_ddl_hal::vc` 不变）：P/N 端输入选择（8 路外部 + N 端 64 阶分压/温度传感器/ADC 参考/VCAP，编码 10 RM 标 Reserved 不开放——SDK 的 BGR 1.2V 命名与手册不符，差异台账已登记）、迟滞与四档偏置（10/20uA 档需 VCC ≥ 2.8V 且手动使能 BGR，RM 22.6.1 注）、八档数字滤波（仅 FLTEN=1 生效）、中断三独立使能位（FALLING/RISING/LEVEL，SDK 强制三选一、驱动按 RM 开放组合）、16 位输出内部路由（TIM 门控/LPTIMER/PCA/TIM4~6 捕获/刹车，RM 22.6.4/22.6.5）与 VCx_OUT 引脚复用（P03/P31/P24/P32，封装门控；P31 与 SWCLK 复用需先 SWD_USE_IO）。门控 PERI_CLKEN.VC 位 17 与 LVD 共用；VC_IFR 标志写 0 清除、FILTER 位读滤波后电平（RM 22.6.6）。HC32L110C6PA 的 `vc_compare` 已链接（VC0：P 端 VCIN1/P25 模拟输入、N 端分压档 31 = 1/2 VCC（VCC 参考，RM 22.6.1/22.1）、1.2uA 偏置（不依赖 BGR）+ 450us 数字滤波、`output()` 轮询驱动 LED）。中断与输出路由/引脚输出路径待后续例程。待板测后升级 ✅。
 
 ### HC32L110 bgr
 
@@ -619,6 +619,42 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 
 未覆盖：连续编程 `CR.CONTP`（RM 4.3.4，只能从 RAM 执行且期间禁止对 Flash 读）与深度休眠低功耗 `CR.DPSTB_EN`（复位即为 1）不在驱动范围；`erase_chip` 的 RAM 执行路径无例程（板级例程明确不做全片擦除，会擦掉运行中的程序）；报警中断到 NVIC 的实际路由待板测首验。
 
-证据：`cargo check -p hc32-ddl-hal --target thumbv6m-none-eabi --features <料号>,rt` 复核通过零警告——hc32l021c8pb 与 hc32l110c6pa（flash 门控两种形态各一）、hc32l136k8ta 与 hc32f420katb（flash 不编译：L13x 的 `flash_ddl_v3_2`、F420 的 `flash_ddl_v2` 均无 DRIVER_BACKENDS 条目，cfg 不发放；实现方另记录 12 料号全过）；板包 `examples/ddl/hc32l021-core` 的 `cargo build --bins` 与 `cargo build --locked --release --bins` 通过并生成 `flash_erase_write` ELF（连同既有例程共 18 个）；仓库根与板包目录 `cargo fmt --all -- --check` 通过。门控接线核对：`build.rs` 的 `(("flash", "ddl_v1"), &["sysctrl_ddl_v2_3"])` 依赖 SYSCTRL——FLASH 门控在 PERI_CLKEN0 位 31（RM 6.6.9，复位值 0x8080_0000 位 31 = 1，SVD 实证），落点 `clock/l021.rs` 的 `PeripheralGate::Flash` → `PERI_CLKEN0.flash_en`；`lib.rs` 的 flash 模块按后端拆两条声明（`all(flash_ddl_v3, sysctrl_ddl_v2_2, peri_flash)` 与 `all(flash_ddl_v1, sysctrl_ddl_v2_3, peri_flash)`），把 sysctrl 后端 cfg 绑进门控——sysctrl cfg 的发放还要求 GPIO 等组合依赖齐全，从而保证 flash 模块依赖的 clock 模块（`PeripheralGate::Flash`/`enable_peripheral`）在发放 flash cfg 的型号上必然已编译（元数据级 DRIVER_BACKENDS 依赖核对不覆盖这一点）；现有芯片各只有一个 FLASH 实例，两条 cfg 不可能同时成立。
+证据：`cargo check -p hc32-ddl-hal --target thumbv6m-none-eabi --features <料号>,rt` 复核通过零警告——hc32l021c8pb 与 hc32l110c6pa（flash 门控两种形态各一）、hc32l136k8ta 与 hc32f420katb（flash 不编译：L13x 的 `flash_ddl_v3_2`、F420 的 `flash_ddl_v2` 均无 DRIVER_BACKENDS 条目，cfg 不发放；实现方另记录 12 料号全过）；板包 `examples/ddl/hc32l021-core` 的 `cargo build --bins` 与 `cargo build --locked --release --bins` 通过并生成 `flash_erase_write` ELF（连同既有例程共 20 个）；仓库根与板包目录 `cargo fmt --all -- --check` 通过。门控接线核对：`build.rs` 的 `(("flash", "ddl_v1"), &["sysctrl_ddl_v2_3"])` 依赖 SYSCTRL——FLASH 门控在 PERI_CLKEN0 位 31（RM 6.6.9，复位值 0x8080_0000 位 31 = 1，SVD 实证），落点 `clock/l021.rs` 的 `PeripheralGate::Flash` → `PERI_CLKEN0.flash_en`；`lib.rs` 的 flash 模块按后端拆两条声明（`all(flash_ddl_v3, sysctrl_ddl_v2_2, peri_flash)` 与 `all(flash_ddl_v1, sysctrl_ddl_v2_3, peri_flash)`），把 sysctrl 后端 cfg 绑进门控——sysctrl cfg 的发放还要求 GPIO 等组合依赖齐全，从而保证 flash 模块依赖的 clock 模块（`PeripheralGate::Flash`/`enable_peripheral`）在发放 flash cfg 的型号上必然已编译（元数据级 DRIVER_BACKENDS 依赖核对不覆盖这一点）；现有芯片各只有一个 FLASH 实例，两条 cfg 不可能同时成立。
 
 审阅经过：独立审阅（只读 RM Rev1.20 / DS Rev1.20 / SDK Rev1.2.1 / PAC `flash_ddl_v1.rs` 与 `hc32l021c8ub/pac.rs` / `HC32L021.svd` / 差异台账）逐项核对 CR/IFR/ICLR/BYPASS/SLOCK0/LOCK_ST 位表与访问属性、SVD 复位值（CR 0x200 → DPSTB_EN 复位为 1、RO 复位 0；SLOCK0 复位 0；ICLR 复位 0xF）、容量寄存器地址 0x0010_0760、操作序列与 RM 4.3.1/4.3.2/4.3.3 步骤 1~8 逐步对应、写序列三步之间无插入写（`interrupt::free` 只写 PRIMASK 内核寄存器、`Reg::modify` 只夹带目标寄存器读，RM 4.2.3 注意条款满足）、IE 位映射与 IRQ 30、PERI_CLKEN0 复位值与门控落点、L110 回归等价（对照 `git show HEAD:hc32-ddl-hal/src/flash.rs`：方法集合/签名/错误类型/trait 常量/SLOCK u16 语义/`configure_timing` 公式与 1~32 MHz 校验/容量寄存器 0x0010_0C70，`lock()`→`finish_op()` 对 ddl_v3 构建编译后等价），全部成立；差异台账 4 条 FLASH 条目的「HAL 处理」栏与代码逐条一致。审阅提出 5 条意见已全部修订并复核通过：① mod.rs 与台账对「SDK 擦写函数不触碰 SLOCK0」的表述更正（`FLASH_ChipErase` 自行全片解锁但不恢复，flash.c:551-554）；② L110 条目补回「CR.WAIT 由 clock 模块在时钟切换时管理（RM 7.5）」；③ lib.rs flash 门控按后端拆两条，封死「flash 发 cfg 而 clock 未编译」的构建缺口；④ `enable_interrupt` 补并发串行化注意；⑤ SDK 函数名改全名、`clear_flag` 文档补 ICLR 只写/读出恒为 1（RM 4.4.4）。板测状态：`flash_erase_write` 例程已编写待上板（无需接线，烧录即可观察；LED 熄灭 = 通过，失败短闪 N 次 = 步骤号；`CAPACITY`/`INIT_SLOCK`/`LEVEL`/`SLOCK_AFTER`/`FLAGS`/`STEP`/`PASS` 经 SWD 读 static 记录）。
+
+### HC32L021 trng
+
+🧪 已编写待测试。`hc32-ddl-hal`（feature 同上）实现 TRNG `ddl_v1`（RM Rev1.20 第 21 章，基址 0x4000_8C00；模块入口 `src/trng.rs`，对照 SDK `driver/src/trng.c` 与例程 `example/trng/trng_gen`）。覆盖范围：
+
+- 时钟与单例：`Trng::new(peri)` 打开 `PERI_CLKEN0.TRNG`（位 18，RM 6 章；`clock::PeripheralGate::Trng`），并持有 `Peripherals.TRNG` 单例；
+- 上电首次生成（RM 21.3.1）：开随机源 → `MODE.LOAD=1`、`FDBK=1`、`CNT=256 次` → `CR.RNG_RUN=1` 并等待硬件自清 → `LOAD=0`、`FDBK=0`、`CNT=64 次` → 再运行一次 → 关随机源；
+- 后续生成（RM 21.3.2）：`generate` 重新开随机源，第一段 `LOAD=0`、`FDBK=1`、256 次，第二段 `FDBK=0`、64 次，完成后关随机源；
+- 读取：`read_words()` 返回 `(DATA0, DATA1)`，`read_u64()` 按 `DATA1 << 32 | DATA0` 组合；`next_u64()` 生成后读取，`next_u32()` 取低 32 位；`is_busy()` 读 `CR.RNG_RUN`；
+- 超时：`RNG_RUN` 自清按 1 s（`PollTimeout` 按 HCLK 折算轮询次数）等待，超时返回 `Error::Timeout`；与 SDK 固定 0xFFFF 次轮询的差异已登记差异台账。
+
+未覆盖：任意 `MODE` 组合（`CNT` 各档、单独 `LOAD`/`FDBK`；`0b111` 手册标禁止设置）；随机数健康测试（NIST 等）与熵评估；`PERI_RESET0.TRNG` 外设复位与关闭时钟门控的省电路径；`DATA0`/`DATA1` 复位值未定义（RM 21.4.4/21.4.5 写作 0xXXXXXXXX），驱动只保证生成成功后读取。
+
+证据：`cargo check -p hc32-ddl-hal --target thumbv6m-none-eabi --no-default-features --features hc32l021c8pb` 与 `--features hc32l021b8ub` 均通过（零警告）；板包 `examples/ddl/hc32l021-core` 的 `cargo build --bins --release` 通过并生成 `trng_read` ELF（连同既有例程共 20 个）；`cargo fmt --all -- --check` 通过。门控接线核对：`build.rs` 增加 `(("trng", "ddl_v1"), &["sysctrl_ddl_v2_3"])`，`lib.rs` 以 `hc32l021` + `_chip-selected` + `trng_ddl_v1` + `sysctrl_ddl_v2_3` + `peri_trng` 门控，`clock/l021.rs` 的 `PeripheralGate::Trng` → `PERI_CLKEN0.trng_en`。
+
+板测状态：`trng_read` 例程已编写待上板（无需接线，烧录即可观察；LED 熄灭 = 通过。连续 8 组 64 位样本的健全性断言、`next_u64` 与 `read_u64` 一致性、`next_u32` 可用性；`SAMPLES_LO`/`SAMPLES_HI`、`OR_BITS_*`、`AND_BITS_*`、`PASS` 经 SWD 读 static 记录）。实际生成耗时与 1 s 超时预算是否充足待实测。
+
+### HC32L021 vc
+
+🧪 已编写待测试。`hc32-ddl-hal`（feature 同上）实现 VC `ddl_v2_3`（RM Rev1.20 第 19 章，VC0/VC1 双比较器，NVIC #26/27，基址 0x4000_2800；模块入口 `src/vc/mod.rs`，L021 后端 `src/vc/vc_v2_3.rs`，L110 后端 `src/vc/vc_v2_1.rs`）：每通道有 `VCx_CR0/CR1/CR2/SR`，另有 `VC_TRIM`，与 HC32L110 的 `vc/ddl_v2_1`（共享 `VC_CR`/`VC_IFR` + 每通道 `VCx_CR`/`VCx_OUT_CFG`）是不同 IP；两布局只共用入口里的 `VcPeri` 单例。覆盖范围：
+
+- 输入：`InputP`/`InputN` 的 4 路外部通道、内置 64 阶分压输出、内核电压（VCORE），编码见 RM 19.4.3；保留编码与 SDK 的 NONE（0xF）不开放；
+- 分压：`DividerConfig { enable, level }`，Vref 固定 AVCC，输出 = level/64 × AVCC（RM 19.4.2，与 L110 的 (level+1)/64 不同）；RM 注明 DIV/DIVEN 由 VC0/VC1 共用，`set_divider` 对两个 CR0 同步读-改-写；
+- 迟滞与偏置：四档迟滞（无/10/20/30mV）、四档偏置功耗（低/中低/中/高，只影响响应速度，本系列无 BGR）；
+- 数字滤波：`FilterConfig { time, clock, mode }`，时间为 2~4096 个滤波时钟周期（编码 12~15 硬件同为 4096，只开放编码 12），时钟 RC256K/PCLK，模式普通/滤峰/滤谷/滤刺（RM 19.3.3/19.4.3）；
+- 中断：`InterruptMode` 的 FALLING/RISING/LEVEL 三个独立使能位（SDK 强制三选一，驱动按 RM 开放组合）与模块级 `IE`；NVIC 绑定归中断框架；
+- 输出与联动：`OutputRouting` 含输出极性、ATIM3 REFCLR、ATIM3 刹车、窗口比较、ATIM3 空白窗口源（`BlankWindow` 三位 OCREF 掩码，RM 19.3.5~19.3.7/19.4.4）；`VCx_SR.FLTV` 轮询滤波后电平，`INTF` 写 0 清除；
+- 引脚：`VcPin` 按比较器给出 `VC0`/`VC1` 通道号（VC0：PA00/PA02/PA08/PA15；VC1：PA01/PA03/PA10/PA12，其中 PA01/PA08/PA15 仅 20 引脚封装），`VcOutPin` 为 PA14（VC0_OUT）/PA15（VC1_OUT），SEL = 4（SDK `GPIO_AF4`；PA14 与 SWCLK 复用，需先 `clock::set_swd_pin_gpio(true)`）；
+- 偏移微调：`VcChannel::set_trim` 写 `VC_TRIM.TRIM0/TRIM1`，校准值取自 Flash 0x001007C0~0x001007C3（按被比较电压相对 1/2 AVCC 选择，RM 19.4.6）；
+- 门控：`PERI_CLKEN0.VC`（位 17，RM 6.6.9），构造时开启。
+
+未覆盖：VC 触发 ADC / 定时器输入的完整联动例程（寄存器配置已开放 `ATIM3CLR`/`ATIMBK`/窗口/空白窗口，ATIM3 驱动本身尚未适配）；中断驱动的回调绑定；DeepSleep 下 VC 工作的低功耗路径；TRIM 校准值自动读取（由应用从 Flash 读出后传入）。
+
+证据：`cargo check -p hc32-ddl-hal --target thumbv6m-none-eabi --no-default-features --features hc32l021c8pb`、`--features hc32l021b8ub` 与 `--features hc32l110c6pa` 均通过（零警告）；板包 `examples/ddl/hc32l021-core` 的 `cargo build --locked --bin vc_compare` 通过。门控接线核对：`build.rs` 增加 `(("vc", "ddl_v2_3"), &["gpio_ddl_v3_2", "sysctrl_ddl_v2_3"])`，`lib.rs` 以 `hc32l021` + `_chip-selected` + `vc_ddl_v2_3` + `gpio_ddl_v3_2` + `sysctrl_ddl_v2_3` + `peri_vc` 门控，`peripherals_l021.rs` 发放 `VC` 单例；L110 路径仅做文件搬迁，行为不变。差异台账 `docs/sdk-doc-discrepancies/hc32l021.md` 新增 3 条 VC 条目（DIV/DIVEN 共用、VC_TRIM 超出 SVD addressBlock、VC_TRIM 复位无效）。
+
+板测状态：`vc_compare` 例程已编写待上板（PA00 接电位器滑动端或 0.2 V~AVCC−0.2 V 之间的电压；PA00 高于约 1/2 AVCC 时 LED 亮）。阈值位置、迟滞/滤波实际防抖效果与分压精度待实测记录。

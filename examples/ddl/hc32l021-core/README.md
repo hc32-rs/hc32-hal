@@ -59,8 +59,10 @@ LED 接在 PA12（TSSOP20 第 20 脚），**低电平点亮**（阳极接 VCC，
 | hsi2c_slave_self_loop | PA10（第 15 脚，SDA）、PA11（第 16 脚，SCL），两者各经 4.7 kΩ 上拉接 VCC；**无需外部从机、无需回环线**——单实例自环：`main` 里跑阻塞主机，`HSI2C` 中断里经 `Mutex<RefCell<Option<Hsi2cSlave>>>` 推进从机应答（同一实例主/从寄存器组独立，RM 17.3.4；构造顺序必须主机在前、从机在后，见例程文档注释） | LED 常亮→熄灭；主机 `write` 20 字节由中断收齐并比对、`read` 8 字节由中断从寄存器表发送并比对、`write_read` 覆盖重复 START 段边界（从机 `Finished(Restart)` 后同一中断接住新地址段），全程从机错误计数（BEF/FEF/ANV/超时）为 0 |
 | adc_avcc | **无需外部接线**（VCAP 与 AVCC/3 都是内部通道） | LED 常亮→熄灭；VCAP + AVCC/3 两槽扫描（手工 `configure_sequence`→`start`→`wait_complete`→`read_results`），AVCC/3 码值 ≈1365（±150）、反推 AVCC 落在 1.8~5.5 V、VCAP 码值与理论值 4095×VCAP/AVCC 偏差 ≤10%，`clock()` = 4 MHz、`sample_rate()` = 250 ksps 断言；数值经 SWD 读 `VCAP_CODE`/`AVCC_DIV3_CODE`/`AVCC_MV` |
 | adc_ain_pa03 | PA03（第 5 脚，AIN2）短接到 AVCC/DVCC（第 9 脚） | LED 常亮→熄灭；外部通道配模拟端口（`Flex::set_as_analog`，RM 18.4.1 步骤 1）后三槽 `blocking_read`，按 `码值 × AVCC ÷ 4095` 换算 PA03 电压与 AVCC 差 ≤100 mV、码值 ≥4000，`blocking_read_channel` 复测差 ≤40 码；数值经 SWD 读 `AIN2_CODE`/`AIN2_MV`/`AVCC_MV` |
+| vc_compare | PA00（第 1 脚，VC0_INP0）接电位器滑动端（两端接 AVCC/GND），或接 0.2 V~AVCC−0.2 V 之间的电压（VC 共模范围，DS 表 5-27） | PA00 高于约 1/2 AVCC 时 LED 亮、低于时灭（轮询 50 ms，10 mV 迟滞 + 256 个 RC256K 周期数字滤波防抖）；VC0 分压 N 端 32/64 AVCC（RM 19.4.2）、中低偏置档、滤波后输出电平轮询（RM 19.4.5） |
 | iwdt_reset | **无需外部接线**（PA12 LED 为板上固定接线） | 两轮循环：首轮 LED 常亮→喂狗 4 次（LED 慢闪 4 次，约 1 s 周期）→熄灭，约 3.2 s（RC10K ±50% 有偏差）后 IWDT 溢出复位芯片；次轮 LED 连闪 3 次（上次复位来自 IWDT，SDK `iwdt_reset` 例程同款指示）后熄灭停机；再次手动复位回到首轮 |
 | flash_erase_write | **无需外部接线**（PA12 LED 为板上固定接线） | LED 常亮→熄灭；末扇区 0xFE00（扇区 127）擦除→u8/u16/u32 三种位宽写入→trait 读写与按扇区擦除→全扇区回读比对→收尾 SLOCK0 位图（恢复全片加锁 = 0）与两个报警标志零值检查；任一步骤失败 LED 短闪 N 次（N = 步骤号，对应 `STEP` static）后常亮停机；**不做全片擦除**（RM 4.3.2 从 Flash 内执行会被禁止，会擦掉运行中的程序） |
+| trng_read | **无需外部接线**（PA12 LED 为板上固定接线） | LED 常亮→熄灭；上电首次生成后连续 8 组 64 位真随机数：每组非全 0/全 1、与上一组不同，8 组按位 OR 非 0、按位 AND 非全 1；`next_u64` 返回值与 `read_u64` 一致，`next_u32` 可用；样本与统计值经 SWD 读 `SAMPLES_LO`/`SAMPLES_HI`、`OR_BITS_*`、`AND_BITS_*`、`PASS` |
 
 两个时钟例程的差别：
 
@@ -154,14 +156,16 @@ PCLK 提高后 LPUART 的量化误差迅速变小（48 MHz 下 115200 的实际�
 - LPUART `ddl_v4`（LPUART0/LPUART1，波特率发生器在 LPUART 内部，不占定时器）；
 - HSI2C `ddl_v1`（主机与从机；从机例程 `hsi2c_slave_self_loop`）；
 - ADC `ddl_v2`（SQR 扫描转换，最多 4 个转换槽；例程 `adc_avcc`、`adc_ain_pa03`）；
+- VC `ddl_v2_3`（VC0/VC1 模拟电压比较器：P/N 输入、64 阶分压、迟滞/偏置、数字滤波、极性/窗口/空白窗口、ATIM3 联动、引脚输出；例程 `vc_compare`）；
 - IWDT `ddl_v1_2`（独立/窗口看门狗，KR 键值序列操作，溢出复位或中断，复位源查询；例程 `iwdt_reset`）；
-- FLASH `ddl_v1`（紧凑型布局，无擦写时序寄存器：字节/半字/字编程、Sector 擦除、SLOCK0 保护位图、全片只读与读保护等级、报警标志/中断，每操作自动全片解锁/加锁并把 `CR.OP` 恢复读模式；例程 `flash_erase_write`）。
+- FLASH `ddl_v1`（紧凑型布局，无擦写时序寄存器：字节/半字/字编程、Sector 擦除、SLOCK0 保护位图、全片只读与读保护等级、报警标志/中断，每操作自动全片解锁/加锁并把 `CR.OP` 恢复读模式；例程 `flash_erase_write`）；
+- TRNG `ddl_v1`（64 位真随机数：上电首次与后续生成序列、`DATA0`/`DATA1` 读取、u32 便捷接口、繁忙状态与 1 s 超时；例程 `trng_read`）。
 
-SPI/ATIM3/CTIM/VC/RTC/TRNG 等外设的驱动后端仍未适配。手册与 SDK 的差异见 [HC32L021 差异台账](../../../docs/sdk-doc-discrepancies/hc32l021.md)。
+SPI/ATIM3/CTIM/RTC 等外设的驱动后端仍未适配。手册与 SDK 的差异见 [HC32L021 差异台账](../../../docs/sdk-doc-discrepancies/hc32l021.md)。
 
 ## 构建与板测状态
 
-全部例程（18 个：时钟 2 + LPUART 6 + HSI2C 6 + ADC 2 + IWDT 1 + FLASH 1，删去了已被 `lpuart1_*` 取代且未板测的 `lpuart0_echo`/`lpuart0_stopbits`/`lpuart0_interrupt`/`lpuart0_frame_error`）均通过目标芯片的 debug 与 release 链接（`cargo build --bins`、`cargo build --locked --release --bins`），无警告；仓库根与本包目录的 `cargo fmt --all -- --check` 均通过。
+全部例程（20 个：时钟 2 + LPUART 6 + HSI2C 6 + ADC 2 + VC 1 + IWDT 1 + FLASH 1 + TRNG 1，删去了已被 `lpuart1_*` 取代且未板测的 `lpuart0_echo`/`lpuart0_stopbits`/`lpuart0_interrupt`/`lpuart0_frame_error`）均通过目标芯片的 debug 与 release 链接（`cargo build --bins`、`cargo build --locked --release --bins`），无警告；仓库根与本包目录的 `cargo fmt --all -- --check` 均通过。
 
 板测状态（2026-12-05，CherryUSB CMSIS-DAP + probe-rs 自定义目标定义，判定方式见「指示灯约定」与烧录小节）：
 
@@ -179,8 +183,10 @@ SPI/ATIM3/CTIM/VC/RTC/TRNG 等外设的驱动后端仍未适配。手册与 SDK 
 | hsi2c_slave_self_loop | 未测 | 只需 I2C 上拉（无需从机），烧录即可观察（LED 熄灭 = 通过）；自环时序与从机中断往返待上板确认 |
 | adc_avcc | 未测 | 无需外部接线，烧录即可观察（LED 熄灭 = 通过）；反推的 AVCC 与两路码值经 SWD 读 static 记录 |
 | adc_ain_pa03 | 未测 | 需 PA03（第 5 脚）↔ AVCC/DVCC（第 9 脚）短接线，本次未接 |
+| vc_compare | 未测 | 需 PA00（第 1 脚）接电位器滑动端或 0.2 V~AVCC−0.2 V 之间的电压；LED 随输入相对 1/2 AVCC 翻转，阈值与抖动待上板记录 |
 | iwdt_reset | 未测 | 无需外部接线，烧录即可观察（两轮循环：慢闪 4 次→熄灭→约 3.2 s 自动复位→连闪 3 次后熄灭停机）；溢出时长实测与 RC10K 实际偏差待上板记录 |
 | flash_erase_write | 未测 | 无需外部接线，烧录即可观察（LED 熄灭 = 通过；失败时短闪 N 次后常亮停机，N = `STEP` 步骤号）；擦写往返、`SLOCK_AFTER` = 0（收尾恢复全片加锁）与 `FLAGS` = 0（无报警）、`CAPACITY` = 0x0001_0000 经 SWD 读 static 记录 |
+| trng_read | 未测 | 无需外部接线，烧录即可观察（LED 熄灭 = 通过）；8 组样本、`OR_BITS_*`/`AND_BITS_*` 与 `PASS` 经 SWD 读 static 记录，实际生成耗时待上板测量 |
 
 经板测佐证的关键结论：
 

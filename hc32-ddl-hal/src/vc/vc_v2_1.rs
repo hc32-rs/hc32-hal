@@ -28,6 +28,8 @@ use crate::clock::{PeripheralGate, enable_peripheral};
 use crate::pac;
 use crate::peripheral::Peri;
 
+use super::VcPeri;
+
 /// 比较器迟滞（VC_CR.VCx_HYS_SEL，RM 22.6.1）。
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 pub enum Hysteresis {
@@ -727,22 +729,3 @@ impl_vc_out_pin!(P24 => 1, 7);
 // VC1_OUT P3.2（SEL 4），仅 20 引脚封装引出。
 #[cfg(feature = "hc32l110-full-pins")]
 impl_vc_out_pin!(P32 => 1, 4);
-
-/// VC 实例单例。
-#[derive(Copy, Clone)]
-pub struct VcPeri {
-    _private: (),
-}
-
-impl crate::peripheral::PeripheralType for VcPeri {}
-
-impl VcPeri {
-    /// 直接取得该实例，绕过 [`crate::init`] 的独占检查。
-    ///
-    /// # Safety
-    ///
-    /// 调用方须保证同一实例不被两处同时持有。
-    pub unsafe fn steal() -> Peri<'static, Self> {
-        unsafe { Peri::new_unchecked(Self { _private: () }) }
-    }
-}

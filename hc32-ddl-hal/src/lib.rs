@@ -149,6 +149,17 @@ pub mod bgr;
     sysctrl_ddl_v2_2
 ))]
 pub mod vc;
+// HC32L021 的 VC（vc/ddl_v2_3）：每通道 CR0/CR1/CR2/SR + VC_TRIM，无共享
+// 配置寄存器；门控经 SYSCTRL（PERI_CLKEN0.VC 位 17），引脚映射经 GPIOA。
+#[cfg(all(
+    feature = "hc32l021",
+    feature = "_chip-selected",
+    vc_ddl_v2_3,
+    gpio_ddl_v3_2,
+    peri_vc,
+    sysctrl_ddl_v2_3
+))]
+pub mod vc;
 // UART：波特率定时器占用 BT（RM 15.1/16.1）、引脚复用经 GPIO、门控
 // 与频率经 SYSCTRL。
 #[cfg(all(
@@ -200,6 +211,17 @@ pub mod wdt;
     peri_iwdt
 ))]
 pub mod iwdt;
+// HC32L021 的 TRNG（trng/ddl_v1）：真随机数发生器，无中断/引脚；
+// 门控经 SYSCTRL（PERI_CLKEN0.TRNG，RM 21 章）。输出 64 位，
+// DATA0 为低 32 位、DATA1 为高 32 位。
+#[cfg(all(
+    feature = "hc32l021",
+    feature = "_chip-selected",
+    trng_ddl_v1,
+    sysctrl_ddl_v2_3,
+    peri_trng
+))]
+pub mod trng;
 
 // HC32L021 的 LPUART（lpuart/ddl_v4）：波特率发生器在 LPUART 内部
 // （SCNT/BSEL/MODU，RM 15.3.4），不占用定时器；门控经 SYSCTRL

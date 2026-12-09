@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | HC32L110 | [hc32l110.md](sdk-doc-discrepancies/hc32l110.md) | 36 |
 | HC32L13x | [hc32l13x.md](sdk-doc-discrepancies/hc32l13x.md) | 9 |
-| HC32L021 | [hc32l021.md](sdk-doc-discrepancies/hc32l021.md) | 37 |
+| HC32L021 | [hc32l021.md](sdk-doc-discrepancies/hc32l021.md) | 43 |
 | HC32F420 | [hc32f420.md](sdk-doc-discrepancies/hc32f420.md) | 4 |
 
 ## HC32L110
@@ -116,3 +116,9 @@
 - FLASH · RM 擦写步骤要求解锁目标 Sector，SDK 页擦除/编程不触碰 SLOCK0、全片擦除解锁后不恢复，均不恢复 OP
 - FLASH · RM 写序列步骤 4 要求回读校验，SDK 的 FLASH_IntEnable/IntDisable 单发不校验
 - FLASH · SDK 编程函数逐项回读校验并以返回值报错，HAL 不逐项校验、以 IFR 报警标志暴露失败
+- TRNG · RM 未给出生成耗时与超时，SDK 用固定 0xFFFF 次轮询
+- TRNG · DATA0/DATA1 复位值未定义，SVD 标为 0
+- TRNG · 后续生成首段反馈异或：RM 要求 FDBK=1，SDK 写 0
+- VC · DIV/DIVEN 在每通道 CR0 中重复，但 RM 注明由 VC0/VC1 共用
+- VC · VC_TRIM 位于 0x20，超出 SVD addressBlock 的 0x20 大小
+- VC · VC_TRIM 外设复位无效，须由软件写入 Flash 校准值
