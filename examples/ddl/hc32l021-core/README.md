@@ -68,6 +68,9 @@ LED 接在 PA12（TSSOP20 第 20 脚），**低电平点亮**（阳极接 VCC，
 | ctrim_timer | **无需额外接线**（PA12 板载 LED） | CTRIM 使用 PCLK 连续定时，LED 约每 500 ms 翻转一次 |
 | gtim_basic | **无需额外接线**（PA12 板载 LED） | GTIM0 和 GTIM1 轮流单次定时，LED 约每 500 ms 翻转一次 |
 | ctim_basic | **无需额外接线**（PA12 板载 LED） | BTIM0~5 轮流单次定时，LED 约每 500 ms 翻转一次 |
+| spi_no_wire | 无需外部接线 | LED 常亮后熄灭表示两帧发送和等待完成；MISO 未接，不能证明数据正确 |
+| spi_loopback | PA02（第 3 脚，MOSI）短接 PA01（第 2 脚，MISO）；PA03 为 SCK | LED 常亮后熄灭表示回环数据一致；需外部连线，待实测 |
+| gpioaux_tclk | 示波器或频率计接 PA14（第 18 脚），共地 | HCLK/8 预期约 500 kHz；PA14 切换后 SWD 断开，需复位时接管；待实测 |
 | trng_read | **无需外部接线**（PA12 LED 为板上固定接线） | LED 常亮→熄灭；上电首次生成后连续 8 组 64 位真随机数：每组非全 0/全 1、与上一组不同，8 组按位 OR 非 0、按位 AND 非全 1；`next_u64` 返回值与 `read_u64` 一致，`next_u32` 可用；样本与统计值经 SWD 读 `SAMPLES_LO`/`SAMPLES_HI`、`OR_BITS_*`、`AND_BITS_*`、`PASS` |
 
 两个时钟例程的差别：
@@ -171,7 +174,7 @@ PCLK 提高后 LPUART 的量化误差迅速变小（48 MHz 下 115200 的实际�
 - CTRIM 定时模式（PCLK/RCL 时钟；例程 `ctrim_timer`）；
 - ATIM3 模式 0（内部时钟重载计数；例程 `atim_blinky`）。
 
-SPI/RTC 等外设的驱动后端仍未适配。手册与 SDK 的差异见 [HC32L021 差异台账](../../../docs/sdk-doc-discrepancies/hc32l021.md)。
+SPI 主机与 GPIOAUX 已适配，例程见上表；RTC 等外设的驱动后端仍未适配。手册与 SDK 的差异见 [HC32L021 差异台账](../../../docs/sdk-doc-discrepancies/hc32l021.md)。
 
 ## 构建与板测状态
 
@@ -181,6 +184,8 @@ SPI/RTC 等外设的驱动后端仍未适配。手册与 SDK 的差异见 [HC32L
 
 | 例程 | 结果 | 实测记录 |
 | --- | --- | --- |
+| spi_no_wire | ✅ | 2026-12-19，HC32L021C8PB，CMSIS-DAP + probe-rs：复位后 SWD 读 PA_OUT=0x000052db，PA12=1；两帧传输与 flush 返回成功。不验证 MISO 数据及线路波形。 |
+| spi_loopback / gpioaux_tclk | 未测 | 前者需 PA02 与 PA01 短接；后者需测量 PA14 且会断开 SWD。 |
 | blinky | ✅ | 用户目视约 1 Hz 闪烁；SWD 读 PA_OUT（0x4002_0D08）bit12 每 500 ms 翻转，复位默认 4 MHz 路径 + HCLK 断言通过 |
 | blinky_rc48m48 | ✅ | 用户目视闪烁周期仍约 1 Hz（若未真正切到 48 MHz 会慢约 12 倍），时钟切换 + `FLASH_CR.WAIT` 生效 |
 | hsi2c_master_clock | ✅ | 上电约 3 s 后 LED 熄灭（SWD 读 bit12=1）；RC48M 4/6/32/48 MHz（含 32 MHz 二分 16 MHz）各档下 I2C 速率与 UART 波特率复查全部通过 |

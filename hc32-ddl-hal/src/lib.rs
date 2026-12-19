@@ -271,6 +271,16 @@ pub mod lpuart;
 // HC32L021 的 HSI2C（hsi2c/ddl_v1）：主机（阻塞轮询 + embedded-hal
 // `I2c`）与从机（`hsi2c::slave`，单步/阻塞/中断开关）；门控经 SYSCTRL
 // （PERI_CLKEN0.HSI2C），引脚复用经 GPIOA。
+/// HC32L021 端口辅助功能。
+#[cfg(all(
+    feature = "hc32l021",
+    feature = "_chip-selected",
+    gpioaux_ddl_v1_3,
+    gpio_ddl_v3_2,
+    sysctrl_ddl_v2_3,
+    peri_gpioaux
+))]
+pub mod gpioaux;
 #[cfg(all(
     feature = "hc32l021",
     feature = "_chip-selected",
@@ -458,3 +468,13 @@ pub fn init(config: Config) -> Peripherals {
     }
     peripherals
 }
+
+/// HC32L021 SPI 主机驱动。
+#[cfg(all(
+    feature = "hc32l021",
+    spi_ddl_v2_1,
+    gpio_ddl_v3_2,
+    sysctrl_ddl_v2_3,
+    peri_spi
+))]
+pub mod spi;

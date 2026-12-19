@@ -156,6 +156,7 @@ const DRIVER_BACKENDS: &[((&str, &str), &[&str])] = &[
     // （GPIO_CTRL1.HSI2C_LSEL，RM 7.3.8）经此寄存器；GPIOAUX 与 GPIOA
     // 同基址、共用 PERI_CLKEN0.GPIO 门控，故组合依赖为 SYSCTRL。
     (("gpioaux", "ddl_v1_3"), &["sysctrl_ddl_v2_3"]),
+    (("spi", "ddl_v2_1"), &["gpio_ddl_v3_2", "sysctrl_ddl_v2_3"]),
     (("crc", "ddl_v1"), &["sysctrl_ddl_v2_2"]),
     (("crc", "ddl_v2_1"), &["sysctrl_ddl_v3_1"]),
     (("aes", "ddl_v1"), &["sysctrl_ddl_v3_1"]),
@@ -209,6 +210,7 @@ fn main() {
         "peri_gpioc",
         "peri_gpiod",
         "peri_gpioaux",
+        "peri_spi",
         "peri_clock",
         "peri_clock",
         "peri_flash",

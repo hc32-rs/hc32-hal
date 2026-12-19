@@ -100,6 +100,9 @@ macro_rules! l021_peripherals {
                 $(#[doc = $pin_doc])*
                 pub $pin: Peri<'static, $pin>,
             )*
+            /// SPI 主机外设。
+            #[cfg(all(spi_ddl_v2_1, gpio_ddl_v3_2, sysctrl_ddl_v2_3, peri_spi))]
+            pub SPI: Peri<'static, crate::spi::SpiPeri>,
             /// LPUART0（低功耗同步异步收发器 0，`lpuart/ddl_v4`）。
             ///
             /// 门控条件与 `crate::lpuart` 模块一致（本文件已由
@@ -121,6 +124,9 @@ macro_rules! l021_peripherals {
                 peri_lpuart1
             ))]
             pub LPUART1: Peri<'static, crate::lpuart::Lpuart1>,
+            /// GPIO 端口辅助功能。
+            #[cfg(all(gpioaux_ddl_v1_3, gpio_ddl_v3_2, sysctrl_ddl_v2_3, peri_gpioaux))]
+            pub GPIOAUX: Peri<'static, crate::gpioaux::GpioauxPeri>,
             /// HSI2C（高速集成电路总线，`hsi2c/ddl_v1`，主机与从机）。
             #[cfg(all(
                 hsi2c_ddl_v1,
@@ -170,6 +176,8 @@ macro_rules! l021_peripherals {
                 unsafe {
                     Self {
                         $( $pin: $pin::steal(), )*
+                        #[cfg(all(spi_ddl_v2_1, gpio_ddl_v3_2, sysctrl_ddl_v2_3, peri_spi))]
+                        SPI: crate::spi::SpiPeri::steal(),
                         #[cfg(all(
                             lpuart_ddl_v4,
                             gpio_ddl_v3_2,
@@ -186,6 +194,8 @@ macro_rules! l021_peripherals {
                             peri_lpuart1
                         ))]
                         LPUART1: crate::lpuart::Lpuart1::steal(),
+                        #[cfg(all(gpioaux_ddl_v1_3, gpio_ddl_v3_2, sysctrl_ddl_v2_3, peri_gpioaux))]
+                        GPIOAUX: crate::gpioaux::GpioauxPeri::steal(),
                         #[cfg(all(
                             hsi2c_ddl_v1,
                             gpio_ddl_v3_2,

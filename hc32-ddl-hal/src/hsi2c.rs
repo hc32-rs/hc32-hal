@@ -245,7 +245,7 @@ fn init_bus(scl: &impl SclPin, sda: &impl SdaPin, pull: Pull) {
 /// 共用 `PERI_CLKEN0.GPIO` 门控；仅在 GPIOAUX 后端已适配时提供。
 #[cfg(all(gpioaux_ddl_v1_3, peri_gpioaux))]
 fn set_hsi2c_lsel(enable: bool) {
-    pac::GPIOAUX.ctrl1().modify(|w| w.set_hsi2c_lsel(enable));
+    cortex_m::interrupt::free(|_| pac::GPIOAUX.ctrl1().modify(|w| w.set_hsi2c_lsel(enable)));
 }
 
 // ---------------------------------------------------------------------------

@@ -80,7 +80,7 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 | dmac | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ⬜ | ➖ |
 | flash | ⬜ | ⬜ | ⬜ | ⬜ | [🧪](#hc32l021-flash) | ⬜ | [🧩](#hc32l110-flash) |
 | gpio | ⬜ | ⬜ | ⬜ | [🧩](#hc32f420-gpio) | [✅](../examples/ddl/hc32l021-core/README.md#构建与板测状态) | ⬜ | [🧪](#hc32l110-gpio) |
-| gpioaux | ➖ | ➖ | ➖ | ⬜ | ⬜ | ➖ | ➖ |
+| gpioaux | ➖ | ➖ | ➖ | ⬜ | [🧪](#hc32l021-gpioaux) | ➖ | ➖ |
 | gtim | ➖ | ➖ | ➖ | ⬜ | [✅](../examples/ddl/hc32l021-core/README.md#构建与板测状态) | ➖ | ➖ |
 | hdiv | ⬜ | ➖ | ➖ | ➖ | ➖ | ⬜ | ➖ |
 | hsi2c | ➖ | ➖ | ➖ | ➖ | [🧪](#hc32l021-hsi2c)（时钟档位已板测，见下） | ➖ | ➖ |
@@ -97,7 +97,7 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 | ram | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | ⬜ |
 | reset | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | ⬜ |
 | rtc | ➖ | ➖ | ➖ | ➖ | ⬜ | ⬜ | ⬜ |
-| spi | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| spi | ⬜ | ⬜ | ⬜ | ⬜ | [✅](../examples/ddl/hc32l021-core/README.md#构建与板测状态)（仅传输完成状态） | ⬜ | ⬜ |
 | sysctrl | ⬜ | ⬜ | ⬜ | [🧩](#hc32f420-sysctrl) | [✅](../examples/ddl/hc32l021-core/README.md#构建与板测状态)（覆盖 RC48M 4/48 MHz 与各档速率复查） | ⬜ | [🧪](#hc32l110-sysctrl) |
 | tim | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | ➖ |
 | trng | ⬜ | ⬜ | ⬜ | ➖ | [🧪](#hc32l021-trng) | ⬜ | ➖ |
@@ -526,9 +526,17 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 - 数字输入/推挽输出/开漏输出与内部上拉；PA00~PA09、PA12、PA15 复位默认为模拟端口，构造引脚时清对应 `ADS` 位；
 - 引脚单例按封装发放（`peripherals/peripherals_l021.rs`，DS Rev1.20 第 3 章引脚表）：TSSOP20（C8PB）/QFN20（C8UB）全部 16 个 PA，QFN14（B8UB）仅 PA00/PA02/PA03/PA09/PA10/PA11/PA12/PA13/PA14 共 9 个，编译期与期望位掩码 0xFFFF / 0x7E0D 比对；
 - **不发放 PB00**：它与 RESETB 复用（RM 7.1），RM 7.3.1 说明栏写明「PB00 固定为数字输入上拉状态」，RM 7.5.2 寄存器表也只有 `PBIN` 与四个中断寄存器（无 `PBDIR`/`PBOUT`/`PBADS`/`PBPU`/`PBOD`），硬件上无法作输出。上游 SVD 的 GPIOB 外设只列这几个寄存器，经核对与手册一致，属硬件真实情况而非数据缺失，因此未修改 SVD；
-- GPIOAUX（`gpioaux/ddl_v1_3`，与 GPIOA 同基址）只承载端口辅助配置：HSI2C 电平选择与红外极性（`CTRL1`，RM 7.3.8）、TCLK 选择与分频（`CTRL2`）、CTIM/ATIM3 的 ETR 与捕获输入选择（`TIMES`/`TIMCPS`）、端口输入滤波（`FLTCFG`，RM 7.3.6）；本系列没有 MCO 输出。普通数字 GPIO 不依赖，未接入。
+- GPIOAUX（`gpioaux/ddl_v1_3`，与 GPIOA 同基址）只承载端口辅助配置：HSI2C 电平选择与红外极性（`CTRL1`，RM 7.3.8）、TCLK 选择与分频（`CTRL2`）、CTIM/ATIM3 的 ETR 与捕获输入选择（`TIMES`/`TIMCPS`）、端口输入滤波（`FLTCFG`，RM 7.3.6）；本系列没有 MCO 输出。普通数字 GPIO 不依赖。现已提供 GPIOAUX 配置 API，例程 `gpioaux_tclk` 在 PA14 输出 HCLK/8，需示波器且会断开 SWD；尚未板测。
 
-未覆盖：端口中断（HIE/LIE/RIE/FIE/STAT/ICLR）、复用功能编号 API（`PINxx_SEL` 的 AF1~AF7）、PA13/PA14 作 GPIO（需先置 `SYSCTRL1.SWD_USE_IO`，开关由 `clock::set_swd_pin_gpio` 提供）、PB00 输入、端口输入滤波（`GPIOAUX.FLTCFG`）。证据：三个料号 `cargo check --target thumbv6m-none-eabi` 无警告通过（L110/L13x/F420 回归通过，零料号/双料号诊断不变）；板级例程包 `examples/ddl/hc32l021-core/`（HC32L021C8PB）的 `blinky` 与 `blinky_rc48m48` 均通过 debug 与 release 链接（覆盖 PA12 低电平点亮的推挽输出与翻转）。独立审阅（只读 RM Rev1.20 / DS Rev1.20 / SDK Rev1.2.1 / PAC）核对位号、极性、复位值、`BSET`/`BCLR` 只写语义与「无 `PxDR`/无下拉寄存器」的判断，全部成立；第一轮提出的 3 项文档事实错误（DS 引脚表章号、PB00 描述的 RM 章号、GPIOAUX 误写 MCO）已修订，第二轮复核提出的复用表引用（改为 DS Rev1.20 表 3-2 端口复用表）与台账「模拟态写 OUT/BSET/BCLR」条目写序描述也已按实际代码改写（HAL 为 `set_level` → `set_sel(0)` → 清 `ADS` → `set_pull(None)` → `set_od(false)` → `set_dr` → 切 `DIR`，与 SDK `GPIO_Init` 的 `ADS`/`DIR` 先后相反）。板测状态（2026-12-05，HC32L021C8PB，probe-rs + SWD 读 `PA_OUT`）：PA12 的构造（清 `ADS`）、推挽输出、翻转与低电平点亮已由 `blinky`/`blinky_rc48m48` 及全部 `lpuart1_*` 例程在板上验证（LED 以约 1 Hz 翻转，SWD 读 bit12 逐次变化）；**待实测后升级 ✅**：「模拟端口状态下写 `OUT`/`BSET` 锁存是否更新」（RM 表 7-1 标 W 但未说明，本系列 12/16 脚复位即模拟，见差异台账）与「复位后端口是模拟态还是高阻输入」（RM 7.3.7 与 DS 3.2 说明栏表述不一致，见差异台账）。
+未覆盖：端口中断（HIE/LIE/RIE/FIE/STAT/ICLR）、复用功能编号 API（`PINxx_SEL` 的 AF1~AF7）、PA13/PA14 作 GPIO（需先置 `SYSCTRL1.SWD_USE_IO`，开关由 `clock::set_swd_pin_gpio` 提供）、PB00 输入。证据：三个料号 `cargo check --target thumbv6m-none-eabi` 无警告通过（L110/L13x/F420 回归通过，零料号/双料号诊断不变）；板级例程包 `examples/ddl/hc32l021-core/`（HC32L021C8PB）的 `blinky` 与 `blinky_rc48m48` 均通过 debug 与 release 链接（覆盖 PA12 低电平点亮的推挽输出与翻转）。独立审阅（只读 RM Rev1.20 / DS Rev1.20 / SDK Rev1.2.1 / PAC）核对位号、极性、复位值、`BSET`/`BCLR` 只写语义与「无 `PxDR`/无下拉寄存器」的判断，全部成立；第一轮提出的 3 项文档事实错误（DS 引脚表章号、PB00 描述的 RM 章号、GPIOAUX 误写 MCO）已修订，第二轮复核提出的复用表引用（改为 DS Rev1.20 表 3-2 端口复用表）与台账「模拟态写 OUT/BSET/BCLR」条目写序描述也已按实际代码改写（HAL 为 `set_level` → `set_sel(0)` → 清 `ADS` → `set_pull(None)` → `set_od(false)` → `set_dr` → 切 `DIR`，与 SDK `GPIO_Init` 的 `ADS`/`DIR` 先后相反）。板测状态（2026-12-05，HC32L021C8PB，probe-rs + SWD 读 `PA_OUT`）：PA12 的构造（清 `ADS`）、推挽输出、翻转与低电平点亮已由 `blinky`/`blinky_rc48m48` 及全部 `lpuart1_*` 例程在板上验证（LED 以约 1 Hz 翻转，SWD 读 bit12 逐次变化）；**待实测后升级 ✅**：「模拟端口状态下写 `OUT`/`BSET` 锁存是否更新」（RM 表 7-1 标 W 但未说明，本系列 12/16 脚复位即模拟，见差异台账）与「复位后端口是模拟态还是高阻输入」（RM 7.3.7 与 DS 3.2 说明栏表述不一致，见差异台账）。
+
+### HC32L021 spi
+
+✅ 已实现 `spi/ddl_v2_1` 8 位阻塞全双工主机与 `embedded-hal` SPI 总线接口。三个 HC32L021 料号交叉编译通过，板包全部例程 release 链接通过。`spi_no_wire` 在 HC32L021C8PB 上检查两帧发送完成状态通过，见[板测记录](../examples/ddl/hc32l021-core/README.md#构建与板测状态)；该测试不验证数据。`spi_loopback` 需 PA02 与 PA01 短接验证数据；错误后复位和复位时引脚状态待板测。
+
+### HC32L021 gpioaux
+
+🧪 已实现滤波时钟、IR 极性、定时器输入路由和 TCLK 输出配置；三个 HC32L021 料号交叉编译通过，板包 release 链接通过。`gpioaux_tclk` 输出 HCLK/8，需示波器验证，尚待板测；切换 PA14 会断开 SWD。滤波及定时器路由尚无板测。
 
 ### HC32L021 sysctrl
 
