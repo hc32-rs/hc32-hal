@@ -22,11 +22,13 @@ probe-rs reset --chip HC32L021C8PB \
     --chip-description-path ~/.probe-rs/targets/HC32L02x-Series.yaml
 ```
 
-例程结果按「指示灯约定」由 LED 呈现，也可以在例程运行时用 SWD 读 GPIO 输出寄存器自助判定（PA_OUT = `0x4002_0D08`，bit12 为 1 即 LED 熄灭 = 通过）。
+例程结果按「指示灯约定」由 LED 呈现，也可以在例程运行时用 SWD 读 GPIO 输出寄存器（PA_OUT = `0x4002_0D08`，bit12 为 1 表示 LED 熄灭）。持续闪烁例程以输出周期性变化为预期现象。
 
 ## 指示灯约定
 
 LED 接在 PA12（TSSOP20 第 20 脚），**低电平点亮**（阳极接 VCC，阴极经限流电阻接 PA12）：
+
+`blinky`、时钟和定时器闪烁例程持续运行，以各自说明的翻转频率为预期现象。下表适用于使用 LED 表示检查结果的例程。
 
 | 现象 | 含义 |
 | --- | --- |
@@ -40,6 +42,17 @@ LED 接在 PA12（TSSOP20 第 20 脚），**低电平点亮**（阳极接 VCC，
 包内不引入 SEGGER RTT 等日志依赖，结果通过 LED 呈现；需要看具体数值时用调试器读例程里的 `static` 变量（如 `lpuart1_frame_error` 的 `FRAME_BYTE`）。
 
 ## 例程一览
+
+四个定时器例程无需外部接线。在本目录运行对应的构建命令，然后按上面的烧录方式下载同名 ELF 并复位：
+
+```sh
+cargo build --locked --release --bin ctim_basic
+cargo build --locked --release --bin gtim_basic
+cargo build --locked --release --bin ctrim_timer
+cargo build --locked --release --bin atim_blinky
+```
+
+四个例程均预期 PA12 LED 约每 500 ms 翻转；这些周期为配置计算值，尚未用仪器测量。`ctim_basic` 依次使用 BTIM0~5，`gtim_basic` 交替使用 GTIM0/1；同一个 CTIM 的 BTIM 与 GTIM 共享硬件，不能同时使用。`ctrim_timer` 使用 PCLK，不验证 RCL 或 DeepSleep；`atim_blinky` 使用 ATIM3 模式 0。
 
 | 程序 | 例程所需接线 | 预期现象 |
 | --- | --- | --- |
