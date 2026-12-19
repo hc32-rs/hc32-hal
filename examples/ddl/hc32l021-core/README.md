@@ -71,6 +71,7 @@ LED 接在 PA12（TSSOP20 第 20 脚），**低电平点亮**（阳极接 VCC，
 | spi_no_wire | 无需外部接线 | LED 常亮后熄灭表示两帧发送和等待完成；MISO 未接，不能证明数据正确 |
 | spi_loopback | PA02（第 3 脚，MOSI）短接 PA01（第 2 脚，MISO）；PA03 为 SCK | LED 常亮后熄灭表示回环数据一致；需外部连线，待实测 |
 | gpioaux_tclk | 示波器或频率计接 PA14（第 18 脚），共地 | HCLK/8 预期约 500 kHz；PA14 切换后 SWD 断开，需复位时接管；待实测 |
+| rtc_calendar | **无需额外接线**（PA12 板载 LED） | LED 常亮约 6 秒后熄灭：RC48M 系统时钟与独立 RCL 下检查日历进位、运行时设时、同档重配及关闭 RCL 后报错；失败时常亮停机，SWD 读取 `RTC_STEP` 判断步骤 |
 | trng_read | **无需外部接线**（PA12 LED 为板上固定接线） | LED 常亮→熄灭；上电首次生成后连续 8 组 64 位真随机数：每组非全 0/全 1、与上一组不同，8 组按位 OR 非 0、按位 AND 非全 1；`next_u64` 返回值与 `read_u64` 一致，`next_u32` 可用；样本与统计值经 SWD 读 `SAMPLES_LO`/`SAMPLES_HI`、`OR_BITS_*`、`AND_BITS_*`、`PASS` |
 
 两个时钟例程的差别：
@@ -154,7 +155,7 @@ PCLK 提高后 LPUART 的量化误差迅速变小（48 MHz 下 115200 的实际�
 - PA12 复位默认为**模拟端口**（`ADS` 复位值 `0x0000_93FF` 的位 12 为 1），驱动构造引脚时自动清对应位。
 - PA13/SWDIO、PA14/SWCLK 复位默认为 SWD 调试端口；调试器连接期间不要把这两个脚当普通 GPIO 用（需先置 `SYSCTRL1.SWD_USE_IO`，见 `clock::set_swd_pin_gpio`）。
 - 本系列只有 PA 端口可用：PB00 与 RESETB 复用，RM 7.3.1 说明其固定为数字输入上拉、7.5.2 寄存器表无 `PBDIR`/`PBOUT`，HAL 不发放 PB00。
-- 本包不接外部晶振，例程也未覆盖 EXTH/RCL/XTL 时钟源路径；这三个源由 `hc32-ddl-hal` 的 `clock::Config` 支持，尚无板级例程。
+- 本包不接外部晶振；`rtc_calendar` 使用内部 RCL。EXTH/XTL 时钟源路径尚无板级例程。
 
 ## 驱动适配状态
 
@@ -169,14 +170,23 @@ PCLK 提高后 LPUART 的量化误差迅速变小（48 MHz 下 115200 的实际�
 - IWDT `ddl_v1_2`（独立/窗口看门狗，KR 键值序列操作，溢出复位或中断，复位源查询；例程 `iwdt_reset`）；
 - FLASH `ddl_v1`（紧凑型布局，无擦写时序寄存器：字节/半字/字编程、Sector 擦除、SLOCK0 保护位图、全片只读与读保护等级、报警标志/中断，每操作自动全片解锁/加锁并把 `CR.OP` 恢复读模式；例程 `flash_erase_write`）；
 - TRNG `ddl_v1`（64 位真随机数；例程 `trng_read`）；
+- RTC `ddl_v2_1`（RCL 32.768 kHz、24 小时制日历；例程 `rtc_calendar`）；
 - BTIM `ddl_v1`（CTIM0/1 六路基本定时；例程 `ctim_basic`）；
 - GTIM `ddl_v1_1`（CTIM0/1 内部定时与比较配置；例程 `gtim_basic`）；
 - CTRIM 定时模式（PCLK/RCL 时钟；例程 `ctrim_timer`）；
 - ATIM3 模式 0（内部时钟重载计数；例程 `atim_blinky`）。
 
-SPI 主机与 GPIOAUX 已适配，例程见上表；RTC 等外设的驱动后端仍未适配。手册与 SDK 的差异见 [HC32L021 差异台账](../../../docs/sdk-doc-discrepancies/hc32l021.md)。
+SPI 主机与 GPIOAUX 已适配，例程见上表。手册与 SDK 的差异见 [HC32L021 差异台账](../../../docs/sdk-doc-discrepancies/hc32l021.md)。
 
 ## 构建与板测状态
+
+### RTC 日历板测
+
+运行 `cargo build --locked --release --bin rtc_calendar`，烧录 `target/thumbv6m-none-eabi/release/rtc_calendar` 并复位。使用板上 PA12 低电平点亮 LED，无需其他接线。程序每次启动都会覆盖 RTC 已保留的日期。系统时钟为 RC48M 4 MHz，独立启用 RCL 32.768 kHz 供 RTC 计时。LED 亮表示进行中，约 6 秒后熄灭表示全部通过；若持续亮并停机，用 SWD 读取 ELF 符号 `RTC_STEP`：0 为初始化与频率断言，1 为 2024-02-28 到 02-29，2 为 2023-02-28 到 03-01，3 为无效日期拒绝及 2024-12-31 到 2025-01-01，4 为 RCL 同档重配后读日期，5 为不提供 RCL 后读写返回时钟错误，6 为通过。新版例程不测 RTC 频率精度、复位保持或中断。
+
+2026-12-19 新版例程板测：HC32L021C8PB 使用 RC48M 4 MHz 作系统时钟、RCL 32.768 kHz 作 RTC 时钟，CMSIS-DAP + probe-rs 烧录复位约 12 秒后 SWD 读得 PA_OUT=0x000052db（PA12=1，LED 熄灭），`RTC_STEP`=6；日历进位、同档重配和关闭 RCL 后错误返回均通过。
+
+2026-12-19 旧版例程板测：HC32L021C8PB 使用 RCL 同时作为系统时钟和 RTC 时钟，CMSIS-DAP + probe-rs 烧录复位约 12 秒后 SWD 读得 PA_OUT=0x000052db（PA12=1，LED 熄灭），旧版 `RTC_STEP`=4；三组进位、星期和运行中设时断言通过。此结果不覆盖新版 RC48M 系统时钟与独立 RCL 的配置。
 
 全部例程通过 `cargo build --locked --release --bins` 目标链接。
 

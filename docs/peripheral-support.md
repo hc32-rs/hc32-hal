@@ -96,7 +96,7 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 | pcnt | ➖ | ➖ | ➖ | ➖ | ➖ | ⬜ | ➖ |
 | ram | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | ⬜ |
 | reset | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | ⬜ |
-| rtc | ➖ | ➖ | ➖ | ➖ | ⬜ | ⬜ | ⬜ |
+| rtc | ➖ | ➖ | ➖ | ➖ | [✅](../examples/ddl/hc32l021-core/README.md#rtc-日历板测)（日历） | ⬜ | ⬜ |
 | spi | ⬜ | ⬜ | ⬜ | ⬜ | [✅](../examples/ddl/hc32l021-core/README.md#构建与板测状态)（仅传输完成状态） | ⬜ | ⬜ |
 | sysctrl | ⬜ | ⬜ | ⬜ | [🧩](#hc32f420-sysctrl) | [✅](../examples/ddl/hc32l021-core/README.md#构建与板测状态)（覆盖 RC48M 4/48 MHz 与各档速率复查） | ⬜ | [🧪](#hc32l110-sysctrl) |
 | tim | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | ➖ |
@@ -502,6 +502,10 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 ### HC32F420 sysctrl
 
 🧩 已编写缺例程。`hc32-ddl-hal` 实现 SYSCTRL `ddl_v4` 可配置时钟树（`clock/f420.rs` + `clock/sysctrl_v4.rs`）。`init(Config::default())` 保持原有行为：仅装载 RCL/RCH 出厂 TRIM，系统时钟为 RCH 24 MHz 经 DIV=6 得到的 RCHCLKD 4 MHz，HCLK=PCLK0=PCLK1=4 MHz。`Config { clock: Some(clock::Config { .. }) }` 开放 RCHCLKD、XTH、RCL、PLL 四源及 HCLK（/1~/512）、PCLK0/PCLK1（各 /1~/8）配置；RCH 支持 24/22.12 MHz 出厂校准档与全部 9 种 DIV 编码，RCL 支持 32.768/38.4 kHz 校准档，XTH 支持 8~32 MHz 晶振和 PD00 外部数字时钟输入。PLL 在写寄存器前校验 FIN=4~32 MHz（RCHCLKD 输入按 RM 3.2.5 收窄至 4~12 MHz）、FIN/DIVN=4~16 MHz、VCO=120~200 MHz、FOUT=15~84 MHz、MULM=2~63、DIVN=1~63，固定使用正常倍频输出（OEN=1、BYPASS=0）。切换前按新旧 HCLK 较高者提升 FLASH_WAIT，使用临时 HCLK 分频保证 RM 3.2 的“切换过程中 HCLK≤24 MHz”，重入时先离开并关闭旧 PLL 再恢复 TRIM，目标源稳定后切源、恢复最终分频并降低等待周期；CR0/CR2 的 CR3 解锁及 FLASH_WAIT 的 BYPASS 写序列均在临界区内完成，稳定等待带超时。XTH 晶振将 PD00/PD01 配为模拟，旁路将 PD00 配为数字输入、PD01 保持模拟并保持 GPIOD 门控。PLL 按 SDK 例程先开启 ADC0 BGR，借用 SysTick 以 HCLK 计时 20 µs（保存/恢复 CSR/RVR），再配置并使能 PLL；BGR 与 ADC0 门控保持开启。`clocks()` 与 `pclk1()` 在完成后同步更新。通用外设门控、MCO/PCLK 波形输出及 SWD 复用开关仍待对应驱动接入。证据：`cargo check -p hc32-ddl-hal --target thumbv7em-none-eabi --no-default-features --features hc32f420katb` 无警告通过；临时 no_std 最终链接程序使用 cortex-m-rt、memory.x 与 link.x，分别覆盖默认 4 MHz、RCH 24 MHz + PCLK0/PCLK1 分频、RCL 38.4 kHz、XTH 12 MHz 旁路、RCH→PLL 84 MHz + 双 APB 分频，五个 armv7e-m ELF 均在 release+LTO 下链接成功并包含对应频率断言。独立审阅按 RM Rev1.30、DS Rev1.20 与 SDK Rev1.3.1 核对通过，BGR 延时与重入 TRIM 顺序修订后复核通过。板测状态：未板测（无板），PLL 锁定、XTH 起振/旁路、FLASH_WAIT 边界及全排列重入仍需实测后升级 ✅。
+
+### HC32L021 rtc
+
+✅ 日历驱动 `rtc/ddl_v2_1` 已实现并通过独立审阅，支持 RCL 32.768 kHz、24 小时制、BCD 日期读写与运行时 WAIT/WAITF 同步。HC32L021C8PB 板包 `rtc_calendar` 覆盖跨日、闰年、平年、跨年、星期进位和运行时设时；release 目标链接，已在 HC32L021C8PB [板测通过](../examples/ddl/hc32l021-core/README.md#rtc-日历板测)。新版例程改用 RC48M 4 MHz 系统时钟并独立启用 RCL，增加同档重配和关闭 RCL 后返回错误的检查；release 链接并已板测通过。闹钟、中断、复位保持和计时精度未由例程验证。
 
 ### HC32L021 atim
 

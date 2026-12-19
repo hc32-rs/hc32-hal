@@ -241,6 +241,9 @@ pub mod wdt;
     peri_iwdt
 ))]
 pub mod iwdt;
+/// HC32L021 实时时钟与日历。
+#[cfg(all(feature = "hc32l021", rtc_ddl_v2_1, sysctrl_ddl_v2_3, peri_rtc))]
+pub mod rtc;
 // HC32L021 的 TRNG（trng/ddl_v1）：真随机数发生器，无中断/引脚；
 // 门控经 SYSCTRL（PERI_CLKEN0.TRNG，RM 21 章）。输出 64 位，
 // DATA0 为低 32 位、DATA1 为高 32 位。

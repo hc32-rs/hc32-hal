@@ -145,6 +145,9 @@ macro_rules! l021_peripherals {
             /// 门控条件与 `crate::vc` 模块一致。
             #[cfg(all(vc_ddl_v2_3, gpio_ddl_v3_2, sysctrl_ddl_v2_3, peri_vc))]
             pub VC: Peri<'static, crate::vc::VcPeri>,
+            /// RTC 实时时钟。
+            #[cfg(all(rtc_ddl_v2_1, sysctrl_ddl_v2_3, peri_rtc))]
+            pub RTC: Peri<'static, crate::rtc::RtcPeri>,
             /// TRNG（真随机数发生器，`trng/ddl_v1`）。
             ///
             /// 门控条件与 `crate::trng` 模块一致。
@@ -207,6 +210,8 @@ macro_rules! l021_peripherals {
                         ADC: crate::adc::AdcPeri::steal(),
                         #[cfg(all(vc_ddl_v2_3, gpio_ddl_v3_2, sysctrl_ddl_v2_3, peri_vc))]
                         VC: crate::vc::VcPeri::steal(),
+                        #[cfg(all(rtc_ddl_v2_1, sysctrl_ddl_v2_3, peri_rtc))]
+                        RTC: crate::rtc::RtcPeri::steal(),
                         #[cfg(all(trng_ddl_v1, sysctrl_ddl_v2_3, peri_trng))]
                         TRNG: crate::trng::TrngPeri::steal(),
                         #[cfg(all(ctim_l021_basic,

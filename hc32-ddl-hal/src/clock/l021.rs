@@ -17,6 +17,45 @@
 use super::{Clocks, backend};
 use crate::Hertz;
 use crate::time::Prescaler;
+use core::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+
+// 由时钟配置记录 RCL 档位；硬件 TRIM 不能可靠反推出频率。
+static RCL_FREQUENCY: AtomicU8 = AtomicU8::new(0);
+static CLOCK_CONFIGURING: AtomicBool = AtomicBool::new(false);
+
+struct ClockConfigGuard;
+impl ClockConfigGuard {
+    fn acquire() -> Self {
+        cortex_m::interrupt::free(|_| {
+            assert!(
+                !CLOCK_CONFIGURING.load(Ordering::Relaxed),
+                "clock: 时钟配置不可重入"
+            );
+            CLOCK_CONFIGURING.store(true, Ordering::Relaxed);
+        });
+        Self
+    }
+}
+impl Drop for ClockConfigGuard {
+    fn drop(&mut self) {
+        CLOCK_CONFIGURING.store(false, Ordering::Relaxed);
+    }
+}
+fn rcl_code(freq: RclFreq) -> u8 {
+    match freq {
+        RclFreq::Hpm32_768 => 1,
+        RclFreq::Hpm38_4 => 2,
+        RclFreq::Lpm32_768 => 3,
+        RclFreq::Lpm38_4 => 4,
+    }
+}
+
+pub(crate) fn rtc_rcl_ready() -> bool {
+    !CLOCK_CONFIGURING.load(Ordering::Relaxed)
+        && matches!(RCL_FREQUENCY.load(Ordering::Relaxed), 1 | 3)
+        && backend::read_sysctrl0().rcl_en()
+        && backend::read_rcl_cr().stable()
+}
 
 // ---------------------------------------------------------------------------
 // 时钟源
@@ -339,7 +378,8 @@ pub struct Config {
     pub rc48m: Rc48mFreq,
     /// EXTH 外部有源时钟频率（PA11 输入）；`sys = Exth` 时必须提供。
     pub exth: Option<Hertz>,
-    /// RCL 档位；`sys = Rcl` 时必须提供。
+    /// RCL 档位。提供时即使系统时钟另选其他源，也会启动 RCL；
+    /// `sys = Rcl` 时必须提供。RTC 使用 RCL 时选 32.768 kHz。
     pub rcl: Option<RclFreq>,
     /// XTL/EXTL 配置；`sys = Xtl` 时必须提供。
     pub xtl: Option<XtlConfig>,
@@ -547,7 +587,7 @@ fn rcl_load_interval_cycles(hclk: u32) -> u32 {
 ///
 /// `busy_hclk` 是切换过程中可能出现的最大 HCLK，用于把手册要求的
 /// 等待时间换算成空转次数。
-fn enable_source(config: &Config, source: Sysclk, busy_hclk: u32) {
+fn enable_source(config: &Config, source: Sysclk, busy_hclk: u32, wait_hclk: u32) {
     match source {
         Sysclk::Rc48m => {
             // RC48M_CR 整字加载出厂校准字（RM 6.2.2.2）。
@@ -565,6 +605,13 @@ fn enable_source(config: &Config, source: Sysclk, busy_hclk: u32) {
         }
         Sysclk::Rcl => {
             let rcl = config.rcl.expect("clock: sys = Rcl 需要 config.rcl");
+            // 相同档位且已稳定时保留正在运行的 RCL，避免干扰其用户。
+            if RCL_FREQUENCY.load(Ordering::Relaxed) == rcl_code(rcl)
+                && backend::read_sysctrl0().rcl_en()
+                && backend::read_rcl_cr().stable()
+            {
+                return;
+            }
             backend::write_rcl_cr(rcl.trim_word());
             // 连续两次以 RCL 为源的 init 会让两次校准值加载挨得很近，
             // 写后补足 RM 6.6.6 要求的间隔。
@@ -572,7 +619,7 @@ fn enable_source(config: &Config, source: Sysclk, busy_hclk: u32) {
             if !backend::read_sysctrl0().rcl_en() {
                 backend::modify_sysctrl0(|w| w.set_rcl_en(true));
             }
-            wait_stable(Sysclk::Rcl, transit_hclk(config));
+            wait_stable(Sysclk::Rcl, wait_hclk);
         }
         Sysclk::Xtl => {
             let xtl = config.xtl.expect("clock: sys = Xtl 需要 config.xtl");
@@ -595,7 +642,7 @@ fn enable_source(config: &Config, source: Sysclk, busy_hclk: u32) {
                     w.set_extl_en(true);
                     w.set_xtl_always_on(false);
                 });
-                wait_stable(Sysclk::Xtl, transit_hclk(config));
+                wait_stable(Sysclk::Xtl, wait_hclk);
                 backend::modify_sysctrl0(|w| w.set_xtl_en(false));
             } else {
                 // 复位值 SYSCTRL1.XTL_ALWAYS_ON = 1（RM 6.6.3 复位值
@@ -606,7 +653,7 @@ fn enable_source(config: &Config, source: Sysclk, busy_hclk: u32) {
                     w.set_extl_en(false);
                 });
                 backend::modify_sysctrl0(|w| w.set_xtl_en(true));
-                wait_stable(Sysclk::Xtl, transit_hclk(config));
+                wait_stable(Sysclk::Xtl, wait_hclk);
             }
         }
     }
@@ -645,11 +692,15 @@ fn disable_source(source: Sysclk) {
 ///
 /// RC48M 档位变化会立刻改变当前系统时钟（RM 6.2.2.2），因此 FLASH
 /// 等待周期必须在写 RC48M_CR 之前按较高频率设置。
+/// `rcl` 为 Some 时也会独立开启 RCL；重新配置时请继续保留该选项，
+/// 否则不作为系统时钟的 RCL 会被关闭。相同档位且稳定时不重载；更换
+/// 档位时，RTC 是否连续计数手册未说明。
 ///
 /// # Panics
 ///
-/// `sys` 指定的源未在配置中提供，或等待稳定超时。
+/// `sys` 指定的源未在配置中提供、等待稳定超时，或配置过程中重入。
 pub fn init(config: &Config) {
+    let _guard = ClockConfigGuard::acquire();
     let (sys, hclk) = configured_frequencies(config);
     let old = super::clocks();
     let target = config.sys;
@@ -665,7 +716,12 @@ pub fn init(config: &Config) {
     backend::set_flash_wait(flash_wait(busy_hclk));
 
     // RC48M 始终装载目标档位并保持使能，作为切换中转源。
-    enable_source(config, Sysclk::Rc48m, busy_hclk);
+    enable_source(
+        config,
+        Sysclk::Rc48m,
+        busy_hclk,
+        current_hclk_for_rc48m_wait(config),
+    );
     // 无条件先回到 RC48M：target == Rc48m 时这就是最终切换；否则它是
     // 通往目标源的中转。跳过这一步会让 CLKSW 停留在旧源上，与下面
     // store_clocks 写入的频率快照不一致。
@@ -673,12 +729,18 @@ pub fn init(config: &Config) {
         backend::modify_sysctrl0(|w| w.set_clksw(Sysclk::Rc48m.encode()));
     }
     if target != Sysclk::Rc48m {
-        enable_source(config, target, busy_hclk);
+        enable_source(config, target, busy_hclk, transit_hclk(config));
         backend::modify_sysctrl0(|w| w.set_clksw(target.encode()));
     }
 
     backend::modify_sysctrl0(|w| w.set_hclk_prs(config.hclk_pre as u8));
     backend::set_flash_wait(flash_wait(hclk.0));
+
+    // RCL 也是 RTC 等外设的独立时钟；即使不作为系统时钟也要启动。
+    if target != Sysclk::Rcl && config.rcl.is_some() {
+        enable_source(config, Sysclk::Rcl, hclk.0, hclk.0);
+    }
+    RCL_FREQUENCY.store(config.rcl.map(rcl_code).unwrap_or(0), Ordering::Relaxed);
 
     // 关闭不再使用的源；RC48M 保留使能（复位默认源，重新配置时钟时的
     // 中转源，RM 6.1.2.1 建议休眠前切回 RC48M）。
