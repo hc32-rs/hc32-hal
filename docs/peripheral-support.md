@@ -66,14 +66,14 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 | adc | ⬜ | ⬜ | ⬜ | ⬜ | [🧪](#hc32l021-adc) | ⬜ | [🧪](#hc32l110-adc) |
 | adt | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | [🧪](#hc32l110-adt) |
 | aes | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | ➖ |
-| atim | ➖ | ➖ | ➖ | ⬜ | ⬜ | ➖ | ➖ |
+| atim | ➖ | ➖ | ➖ | ⬜ | [✅](../examples/ddl/hc32l021-core/README.md#构建与板测状态) | ➖ | ➖ |
 | bgr | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | [🧪](#hc32l110-bgr) |
 | bt | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | [🧪](#hc32l110-bt) |
-| btim | ➖ | ➖ | ➖ | ⬜ | ⬜ | ➖ | ➖ |
+| btim | ➖ | ➖ | ➖ | ⬜ | [✅](../examples/ddl/hc32l021-core/README.md#构建与板测状态) | ➖ | ➖ |
 | can | ⬜ | ➖ | ➖ | ➖ | ➖ | ⬜ | ➖ |
 | clk_trim | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | [🧩](#hc32l110-clk_trim) |
 | crc | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ⬜ | [🧪](#hc32l110-crc) |
-| ctrim | ➖ | ➖ | ➖ | ⬜ | ⬜ | ➖ | ➖ |
+| ctrim | ➖ | ➖ | ➖ | ⬜ | [✅](../examples/ddl/hc32l021-core/README.md#构建与板测状态) | ➖ | ➖ |
 | cts | ⬜ | ➖ | ➖ | ➖ | ➖ | ⬜ | ➖ |
 | dac | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | ➖ |
 | debug_active | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ | ➖ |
@@ -81,7 +81,7 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 | flash | ⬜ | ⬜ | ⬜ | ⬜ | [🧪](#hc32l021-flash) | ⬜ | [🧩](#hc32l110-flash) |
 | gpio | ⬜ | ⬜ | ⬜ | [🧩](#hc32f420-gpio) | [✅](../examples/ddl/hc32l021-core/README.md#构建与板测状态) | ⬜ | [🧪](#hc32l110-gpio) |
 | gpioaux | ➖ | ➖ | ➖ | ⬜ | ⬜ | ➖ | ➖ |
-| gtim | ➖ | ➖ | ➖ | ⬜ | ⬜ | ➖ | ➖ |
+| gtim | ➖ | ➖ | ➖ | ⬜ | [✅](../examples/ddl/hc32l021-core/README.md#构建与板测状态) | ➖ | ➖ |
 | hdiv | ⬜ | ➖ | ➖ | ➖ | ➖ | ⬜ | ➖ |
 | hsi2c | ➖ | ➖ | ➖ | ➖ | [🧪](#hc32l021-hsi2c)（时钟档位已板测，见下） | ➖ | ➖ |
 | i2c | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
@@ -502,6 +502,22 @@ HC32F175 已由数据工具暂停支持，未纳入 LL 表。
 ### HC32F420 sysctrl
 
 🧩 已编写缺例程。`hc32-ddl-hal` 实现 SYSCTRL `ddl_v4` 可配置时钟树（`clock/f420.rs` + `clock/sysctrl_v4.rs`）。`init(Config::default())` 保持原有行为：仅装载 RCL/RCH 出厂 TRIM，系统时钟为 RCH 24 MHz 经 DIV=6 得到的 RCHCLKD 4 MHz，HCLK=PCLK0=PCLK1=4 MHz。`Config { clock: Some(clock::Config { .. }) }` 开放 RCHCLKD、XTH、RCL、PLL 四源及 HCLK（/1~/512）、PCLK0/PCLK1（各 /1~/8）配置；RCH 支持 24/22.12 MHz 出厂校准档与全部 9 种 DIV 编码，RCL 支持 32.768/38.4 kHz 校准档，XTH 支持 8~32 MHz 晶振和 PD00 外部数字时钟输入。PLL 在写寄存器前校验 FIN=4~32 MHz（RCHCLKD 输入按 RM 3.2.5 收窄至 4~12 MHz）、FIN/DIVN=4~16 MHz、VCO=120~200 MHz、FOUT=15~84 MHz、MULM=2~63、DIVN=1~63，固定使用正常倍频输出（OEN=1、BYPASS=0）。切换前按新旧 HCLK 较高者提升 FLASH_WAIT，使用临时 HCLK 分频保证 RM 3.2 的“切换过程中 HCLK≤24 MHz”，重入时先离开并关闭旧 PLL 再恢复 TRIM，目标源稳定后切源、恢复最终分频并降低等待周期；CR0/CR2 的 CR3 解锁及 FLASH_WAIT 的 BYPASS 写序列均在临界区内完成，稳定等待带超时。XTH 晶振将 PD00/PD01 配为模拟，旁路将 PD00 配为数字输入、PD01 保持模拟并保持 GPIOD 门控。PLL 按 SDK 例程先开启 ADC0 BGR，借用 SysTick 以 HCLK 计时 20 µs（保存/恢复 CSR/RVR），再配置并使能 PLL；BGR 与 ADC0 门控保持开启。`clocks()` 与 `pclk1()` 在完成后同步更新。通用外设门控、MCO/PCLK 波形输出及 SWD 复用开关仍待对应驱动接入。证据：`cargo check -p hc32-ddl-hal --target thumbv7em-none-eabi --no-default-features --features hc32f420katb` 无警告通过；临时 no_std 最终链接程序使用 cortex-m-rt、memory.x 与 link.x，分别覆盖默认 4 MHz、RCH 24 MHz + PCLK0/PCLK1 分频、RCL 38.4 kHz、XTH 12 MHz 旁路、RCH→PLL 84 MHz + 双 APB 分频，五个 armv7e-m ELF 均在 release+LTO 下链接成功并包含对应频率断言。独立审阅按 RM Rev1.30、DS Rev1.20 与 SDK Rev1.3.1 核对通过，BGR 延时与重入 TRIM 顺序修订后复核通过。板测状态：未板测（无板），PLL 锁定、XTH 起振/旁路、FLASH_WAIT 边界及全排列重入仍需实测后升级 ✅。
+
+### HC32L021 atim
+
+✅ 模式 0 重载定时已测试。ATIM3 模式 0 支持 PCLK 预分频、16 位重载定时与溢出标志；依据 RM Rev1.20 第 12 章和 SDK Rev1.2.1 `atim3.c` 独立审阅通过。板包 `atim_blinky` 已通过 release 目标链接，[板上 PA12 采样到高低翻转](../examples/ddl/hc32l021-core/README.md#构建与板测状态)；预分频器重启相位手册未说明，精确首周期、中断、外部时钟和其他模式未验证。
+
+### HC32L021 ctrim
+
+✅ PCLK 定时已测试。`ctrim::LowPowerTimer` 支持 PCLK/RCL 时钟、2~32768 分频、下溢标志和中断使能；RM Rev1.20 第 10 章与 SDK Rev1.2.1 `ctrim.c` 独立审阅通过。旧版断言例程 `ctrim_timer` 已[板测](../examples/ddl/hc32l021-core/README.md#构建与板测状态)，覆盖 PCLK 下溢、停止和清标志。RCL、DeepSleep、中断路由、输出与校准未由此例程覆盖；首次装载和停止/重启相位手册未说明，精确周期待测。 改写后的 LED 闪烁例程板上采样到 PA12 高低翻转。
+
+### HC32L021 gtim
+
+✅ 内部定时已测试。`ctim::GeneralTimer` 独占 CTIM0/1，支持 PCLK 单次/连续定时及四通道内部比较配置，溢出标志与中断使能。独立对照 RM Rev1.20 第 11 章和 SDK Rev1.2.1 `gtim.c` 审阅通过。旧版断言例程 `gtim_basic` 已[板测](../examples/ddl/hc32l021-core/README.md#构建与板测状态)，覆盖 GTIM0/1 定时和比较寄存器配置回读；比较输出波形、外部引脚、捕获及中断路由未验证。手册未说明运行时修改比较配置的生效时机，精确周期和预分频器重启相位待测。 改写后的 LED 闪烁例程板上采样到 PA12 高低翻转。
+
+### HC32L021 btim
+
+✅ 已测试内部时钟基本定时。`ctim` 以 CTIM0/1 为独占单位开放 BTIM0~5 的内部时钟基本定时、单次和连续计数、溢出标志及中断使能。RM Rev1.20 第 11 章和 SDK Rev1.2.1 `btim.c` 独立审阅通过。旧版断言例程 `ctim_basic` 在 HC32L021C8PB 上验证六路单次溢出、自停、标志清除与连续模式停止，[实测记录](../examples/ddl/hc32l021-core/README.md#构建与板测状态)。预分频器停止/重启的相位手册未说明，精确周期待测；外部触发、级联、输出和中断路由未由此例程验证。 改写后的 LED 闪烁例程板上采样到 PA12 高低翻转。
 
 ### HC32L021 gpio
 

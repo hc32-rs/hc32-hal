@@ -127,6 +127,8 @@ const DRIVER_BACKENDS: &[((&str, &str), &[&str])] = &[
     // （PA11/PA07）经 GPIOA（gpio_ddl_v3_2，RM 6.1.2.3/6.1.2.4）。
     (("sysctrl", "ddl_v2_3"), &["gpio_ddl_v3_2", "flash_ddl_v1"]),
     (("bt", "ddl_v1"), &["gpio_ddl_v2", "sysctrl_ddl_v2_2"]),
+    (("btim", "ddl_v1"), &["sysctrl_ddl_v2_3"]),
+    (("ctrim", "ddl_v1_2"), &["sysctrl_ddl_v2_3"]),
     (("adt", "ddl_v1"), &["gpio_ddl_v2", "sysctrl_ddl_v2_2"]),
     (("lptim", "ddl_v1"), &["gpio_ddl_v2", "sysctrl_ddl_v2_2"]),
     (("pca", "ddl_v1"), &["gpio_ddl_v2", "sysctrl_ddl_v2_2"]),
@@ -183,6 +185,9 @@ const DRIVER_BACKENDS: &[((&str, &str), &[&str])] = &[
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rustc-check-cfg=cfg(ctim_l021_basic)");
+    println!("cargo:rustc-check-cfg=cfg(ctim_l021_gtim)");
+    println!("cargo:rustc-check-cfg=cfg(atim_l021_mode0)");
 
     // 无论是否选了料号，都先声明全部可能的 cfg 名，让零料号构建不产生
     // unexpected cfg 警告（Embassy 同款做法：declare all, enable some）。
@@ -215,6 +220,14 @@ fn main() {
         "peri_bt0",
         "peri_bt1",
         "peri_bt2",
+        "peri_btim0",
+        "peri_btim1",
+        "peri_btim2",
+        "peri_btim3",
+        "peri_btim4",
+        "peri_btim5",
+        "peri_ctrim",
+        "peri_atim3",
         "peri_lptimer",
         "peri_pca",
         "peri_adt0",
@@ -312,6 +325,49 @@ fn select_drivers(feature_name: String, metadata: &hc32_metapac::metadata::Metad
         let instance_cfg = format!("peri_{}", peripheral.name.to_ascii_lowercase());
         println!("cargo:rustc-check-cfg=cfg({instance_cfg})");
         println!("cargo:rustc-cfg={instance_cfg}");
+    }
+    if metadata.peripherals.iter().any(|p| {
+        p.name == "ATIM3"
+            && p.views.iter().any(|v| {
+                v.mode == "MODE0" && v.registers.kind == "atim" && v.registers.version == "ddl_v1_2"
+            })
+    }) && metadata.peripherals.iter().any(|p| {
+        p.name == "SYSCTRL"
+            && p.registers
+                .as_ref()
+                .is_some_and(|r| r.kind == "sysctrl" && r.version == "ddl_v2_3")
+    }) {
+        println!("cargo:rustc-cfg=atim_l021_mode0");
+    }
+    // CTIM 每组三个 BTIM 与 GTIM 共用所有权；逐个核对实例和布局。
+    if ["BTIM0", "BTIM1", "BTIM2", "BTIM3", "BTIM4", "BTIM5"]
+        .iter()
+        .all(|name| {
+            metadata.peripherals.iter().any(|p| {
+                p.name == *name
+                    && p.registers
+                        .as_ref()
+                        .is_some_and(|r| r.kind == "btim" && r.version == "ddl_v1")
+            })
+        })
+        && metadata.peripherals.iter().any(|p| {
+            p.name == "SYSCTRL"
+                && p.registers
+                    .as_ref()
+                    .is_some_and(|r| r.kind == "sysctrl" && r.version == "ddl_v2_3")
+        })
+    {
+        println!("cargo:rustc-cfg=ctim_l021_basic");
+        if ["GTIM0", "GTIM1"].iter().all(|name| {
+            metadata.peripherals.iter().any(|p| {
+                p.name == *name
+                    && p.registers
+                        .as_ref()
+                        .is_some_and(|r| r.kind == "gtim" && r.version == "ddl_v1_1")
+            })
+        }) {
+            println!("cargo:rustc-cfg=ctim_l021_gtim");
+        }
     }
 
     // 后端 cfg：只有驱动已适配的 kind_version 才开放，其余 IP（L110

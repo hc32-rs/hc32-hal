@@ -24,7 +24,8 @@
 //! 可配置时钟树（`sysctrl/ddl_v2_3`）、LPUART0/1（`lpuart/ddl_v4`）、
 //! HSI2C（`hsi2c/ddl_v1`，主机与从机）、ADC（`adc/ddl_v2`，SQR 扫描
 //! 转换）、VC（`vc/ddl_v2_3`，模拟电压比较器）与 TRNG（`trng/ddl_v1`，
-//! 64 位真随机数）；SPI/ATIM3/CTIM 等实例的驱动后端未适配，
+//! 64 位真随机数）、CTIM 基本与通用定时、CTRIM 定时和 ATIM3 模式 0；
+//! SPI 等实例的驱动后端未适配，
 //! `Peripherals` 暂无对应字段，驱动逐个接入后按实例 cfg 增加。
 //!
 //! 专用脚使用条件（DS Rev1.20 第 3 章引脚表、RM 6.6.3/7.5.2）：
@@ -143,6 +144,20 @@ macro_rules! l021_peripherals {
             /// 门控条件与 `crate::trng` 模块一致。
             #[cfg(all(trng_ddl_v1, sysctrl_ddl_v2_3, peri_trng))]
             pub TRNG: Peri<'static, crate::trng::TrngPeri>,
+            /// CTIM0：GTIM0 与 BTIM0/1/2 共享的物理定时器。
+            #[cfg(all(ctim_l021_basic,
+    btim_ddl_v1, sysctrl_ddl_v2_3, peri_btim0, peri_btim1, peri_btim2, peri_btim3, peri_btim4, peri_btim5))]
+            pub CTIM0: Peri<'static, crate::ctim::Ctim0>,
+            /// CTIM1：GTIM1 与 BTIM3/4/5 共享的物理定时器。
+            #[cfg(all(ctim_l021_basic,
+    btim_ddl_v1, sysctrl_ddl_v2_3, peri_btim0, peri_btim1, peri_btim2, peri_btim3, peri_btim4, peri_btim5))]
+            pub CTIM1: Peri<'static, crate::ctim::Ctim1>,
+            /// 时钟校准器及低功耗定时器，二者共享同一外设。
+            #[cfg(all(ctrim_ddl_v1_2, sysctrl_ddl_v2_3, peri_ctrim))]
+            pub CTRIM: Peri<'static, crate::ctrim::CtrimPeri>,
+            /// 高级定时器 ATIM3，所有模式共享此单例。
+            #[cfg(all(atim_l021_mode0, sysctrl_ddl_v2_3, peri_atim3))]
+            pub ATIM3: Peri<'static, crate::atim::Atim3>,
         }
 
         impl Peripherals {
@@ -184,6 +199,16 @@ macro_rules! l021_peripherals {
                         VC: crate::vc::VcPeri::steal(),
                         #[cfg(all(trng_ddl_v1, sysctrl_ddl_v2_3, peri_trng))]
                         TRNG: crate::trng::TrngPeri::steal(),
+                        #[cfg(all(ctim_l021_basic,
+    btim_ddl_v1, sysctrl_ddl_v2_3, peri_btim0, peri_btim1, peri_btim2, peri_btim3, peri_btim4, peri_btim5))]
+                        CTIM0: crate::ctim::Ctim0::steal(),
+                        #[cfg(all(ctim_l021_basic,
+    btim_ddl_v1, sysctrl_ddl_v2_3, peri_btim0, peri_btim1, peri_btim2, peri_btim3, peri_btim4, peri_btim5))]
+                        CTIM1: crate::ctim::Ctim1::steal(),
+                        #[cfg(all(ctrim_ddl_v1_2, sysctrl_ddl_v2_3, peri_ctrim))]
+                        CTRIM: crate::ctrim::CtrimPeri::steal(),
+                        #[cfg(all(atim_l021_mode0, sysctrl_ddl_v2_3, peri_atim3))]
+                        ATIM3: crate::atim::Atim3::steal(),
                     }
                 }
             }

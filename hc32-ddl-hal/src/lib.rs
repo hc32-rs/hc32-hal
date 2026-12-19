@@ -99,6 +99,14 @@ pub mod gpio;
 ))]
 pub mod adt;
 #[cfg(all(
+    feature = "hc32l021",
+    feature = "_chip-selected",
+    atim_l021_mode0,
+    sysctrl_ddl_v2_3,
+    peri_atim3
+))]
+pub mod atim;
+#[cfg(all(
     feature = "hc32l110",
     feature = "_chip-selected",
     bt_ddl_v1,
@@ -107,6 +115,28 @@ pub mod adt;
     peri_bt2
 ))]
 pub mod bt;
+#[cfg(all(
+    feature = "hc32l021",
+    feature = "_chip-selected",
+    ctim_l021_basic,
+    btim_ddl_v1,
+    sysctrl_ddl_v2_3,
+    peri_btim0,
+    peri_btim1,
+    peri_btim2,
+    peri_btim3,
+    peri_btim4,
+    peri_btim5
+))]
+pub mod ctim;
+#[cfg(all(
+    feature = "hc32l021",
+    feature = "_chip-selected",
+    ctrim_ddl_v1_2,
+    sysctrl_ddl_v2_3,
+    peri_ctrim
+))]
+pub mod ctrim;
 #[cfg(all(
     feature = "hc32l110",
     feature = "_chip-selected",
