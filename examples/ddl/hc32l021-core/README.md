@@ -43,17 +43,6 @@ LED 接在 PA12（TSSOP20 第 20 脚），**低电平点亮**（阳极接 VCC，
 
 ## 例程一览
 
-四个定时器例程无需外部接线。在本目录运行对应的构建命令，然后按上面的烧录方式下载同名 ELF 并复位：
-
-```sh
-cargo build --locked --release --bin ctim_basic
-cargo build --locked --release --bin gtim_basic
-cargo build --locked --release --bin ctrim_timer
-cargo build --locked --release --bin atim_blinky
-```
-
-四个例程均预期 PA12 LED 约每 500 ms 翻转；这些周期为配置计算值，尚未用仪器测量。`ctim_basic` 依次使用 BTIM0~5，`gtim_basic` 交替使用 GTIM0/1；同一个 CTIM 的 BTIM 与 GTIM 共享硬件，不能同时使用。`ctrim_timer` 使用 PCLK，不验证 RCL 或 DeepSleep；`atim_blinky` 使用 ATIM3 模式 0。
-
 | 程序 | 例程所需接线 | 预期现象 |
 | --- | --- | --- |
 | blinky | PA12（TSSOP20 第 20 脚）接低电平点亮的 LED：LED 阳极接 VCC，阴极经限流电阻接 PA12 | 每 500 ms 翻转一次（约 1 Hz）；上电初始为熄灭 |
